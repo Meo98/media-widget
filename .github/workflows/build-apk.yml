@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -27,5 +27,18 @@ jobs:
         with:
           name: media-widget-debug-apk
           path: |
+            app/build/outputs/apk/debug/*.apk
+            apk-sha256.txt
+
+      - name: Publish debug APK as pre-release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: sonos-test
+          name: Sonos test build
+          target_commitish: ${{ github.sha }}
+          prerelease: true
+          make_latest: false
+          body: Debug build from branch ${{ github.ref_name }} (commit ${{ github.sha }}).
+          files: |
             app/build/outputs/apk/debug/*.apk
             apk-sha256.txt
