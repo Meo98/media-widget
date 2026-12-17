@@ -11,9 +11,11 @@ import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.PlaybackState
 import android.os.Bundle
+import android.os.SystemClock
 import android.util.Log
 import android.util.SizeF
 import android.util.TypedValue
+import android.view.KeyEvent
 import android.view.View
 import android.widget.RemoteViews
 import kotlinx.coroutines.runBlocking
@@ -81,19 +83,42 @@ open class MediaWidgetProvider : AppWidgetProvider() {
         }
         val controller = resolve(ctx, config).controller ?: return
 
+        if (Log.isLoggable(TAG, Log.DEBUG)) {
+            Log.d(TAG, "transport ${intent.action} pkg=${controller.packageName} actions=${controller.playbackState?.actions}")
+        }
+
+        // Sonos steuert Wiedergabe auf den Lautsprechern und reagiert nicht
+        // zuverlässig auf transportControls; Medientasten kommen dort an.
+        val useKeys = controller.packageName in MEDIA_KEY_PACKAGES
+
         when (intent.action) {
             ACTION_PLAY_PAUSE -> {
-                if (controller.playbackState?.state == PlaybackState.STATE_PLAYING) controller.transportControls.pause()
+                val playing = controller.playbackState?.state == PlaybackState.STATE_PLAYING
+                if (useKeys) sendMediaKey(controller, if (playing) KeyEvent.KEYCODE_MEDIA_PAUSE else KeyEvent.KEYCODE_MEDIA_PLAY)
+                else if (playing) controller.transportControls.pause()
                 else controller.transportControls.play()
             }
-            ACTION_NEXT -> controller.transportControls.skipToNext()
-            ACTION_PREV -> controller.transportControls.skipToPrevious()
+            ACTION_NEXT -> {
+                if (useKeys) sendMediaKey(controller, KeyEvent.KEYCODE_MEDIA_NEXT)
+                else controller.transportControls.skipToNext()
+            }
+            ACTION_PREV -> {
+                if (useKeys) sendMediaKey(controller, KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+                else controller.transportControls.skipToPrevious()
+            }
             ACTION_CUSTOM -> {
                 val name = intent.getStringExtra(EXTRA_CUSTOM_ACTION_NAME) ?: return
                 controller.transportControls.sendCustomAction(name, null)
             }
         }
         // Kein manuelles Neuzeichnen: MediaSessionTracker meldet sich, sobald die App reagiert hat.
+    }
+
+    /** Schickt eine Medientaste (Drücken + Loslassen) direkt an die Session. */
+    private fun sendMediaKey(controller: MediaController, keyCode: Int) {
+        val now = SystemClock.uptimeMillis()
+        controller.dispatchMediaButtonEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0))
+        controller.dispatchMediaButtonEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, keyCode, 0))
     }
 
     /**
@@ -521,6 +546,9 @@ open class MediaWidgetProvider : AppWidgetProvider() {
         const val ACTION_RESUME = "com.meo.mediawidget.ACTION_RESUME"
         const val EXTRA_RESUME_PACKAGE = "resume_package"
         private val TRANSPORT_ACTIONS = setOf(ACTION_PLAY_PAUSE, ACTION_NEXT, ACTION_PREV, ACTION_CUSTOM)
+
+        /** Apps, deren Session Medientasten statt transportControls braucht (Sonos S2 und S1). */
+        private val MEDIA_KEY_PACKAGES = setOf("com.sonos.acr2", "com.sonos.acr")
 
         /**
          * Zeichnet alle Widgets neu. Direkt im Prozess statt per Broadcast:
