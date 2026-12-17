@@ -87,24 +87,34 @@ open class MediaWidgetProvider : AppWidgetProvider() {
             Log.d(TAG, "transport ${intent.action} pkg=${controller.packageName} actions=${controller.playbackState?.actions}")
         }
 
-        // Sonos steuert Wiedergabe auf den Lautsprechern und reagiert nicht
-        // zuverlässig auf transportControls; Medientasten kommen dort an.
+        // Sonos ignoriert transportControls und Medientasten; die Knoepfe seiner
+        // Medien-Benachrichtigung funktionieren. Zuerst die, dann Medientasten.
         val useKeys = controller.packageName in MEDIA_KEY_PACKAGES
+        val pkgName = controller.packageName
+        val playingNow = controller.playbackState?.state == PlaybackState.STATE_PLAYING
 
         when (intent.action) {
             ACTION_PLAY_PAUSE -> {
-                val playing = controller.playbackState?.state == PlaybackState.STATE_PLAYING
-                if (useKeys) sendMediaKey(controller, if (playing) KeyEvent.KEYCODE_MEDIA_PAUSE else KeyEvent.KEYCODE_MEDIA_PLAY)
-                else if (playing) controller.transportControls.pause()
+                if (useKeys) {
+                    if (!NotifListener.fireTransport(pkgName, NotifListener.Transport.PLAY_PAUSE, playingNow)) {
+                        sendMediaKey(controller, if (playingNow) KeyEvent.KEYCODE_MEDIA_PAUSE else KeyEvent.KEYCODE_MEDIA_PLAY)
+                    }
+                } else if (playingNow) controller.transportControls.pause()
                 else controller.transportControls.play()
             }
             ACTION_NEXT -> {
-                if (useKeys) sendMediaKey(controller, KeyEvent.KEYCODE_MEDIA_NEXT)
-                else controller.transportControls.skipToNext()
+                if (useKeys) {
+                    if (!NotifListener.fireTransport(pkgName, NotifListener.Transport.NEXT, playingNow)) {
+                        sendMediaKey(controller, KeyEvent.KEYCODE_MEDIA_NEXT)
+                    }
+                } else controller.transportControls.skipToNext()
             }
             ACTION_PREV -> {
-                if (useKeys) sendMediaKey(controller, KeyEvent.KEYCODE_MEDIA_PREVIOUS)
-                else controller.transportControls.skipToPrevious()
+                if (useKeys) {
+                    if (!NotifListener.fireTransport(pkgName, NotifListener.Transport.PREV, playingNow)) {
+                        sendMediaKey(controller, KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+                    }
+                } else controller.transportControls.skipToPrevious()
             }
             ACTION_CUSTOM -> {
                 val name = intent.getStringExtra(EXTRA_CUSTOM_ACTION_NAME) ?: return
