@@ -57,6 +57,9 @@ open class MediaWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(ctx: Context, intent: Intent) {
         super.onReceive(ctx, intent)
+        // Knopf-Tipps nur über den nicht exportierten [WidgetActionReceiver]: der
+        // exportierte Provider nähme sonst Befehle von jeder App auf dem Telefon an.
+        if (this !is WidgetActionReceiver) return
 
         val widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
 
@@ -472,7 +475,7 @@ open class MediaWidgetProvider : AppWidgetProvider() {
     } catch (_: Throwable) { null }
 
     private fun switchAppPendingIntent(ctx: Context, pkg: String, widgetId: Int): PendingIntent {
-        val intent = Intent(ctx, MediaWidgetProvider::class.java)
+        val intent = Intent(ctx, WidgetActionReceiver::class.java)
             .setAction(ACTION_SWITCH_APP)
             .putExtra(EXTRA_SWITCH_APP_PACKAGE, pkg)
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
@@ -493,7 +496,7 @@ open class MediaWidgetProvider : AppWidgetProvider() {
                 return PendingIntent.getActivity(ctx, ("open_${widgetId}_$pkg").hashCode(), it, flags)
             }
         }
-        val intent = Intent(ctx, MediaWidgetProvider::class.java)
+        val intent = Intent(ctx, WidgetActionReceiver::class.java)
             .setAction(ACTION_RESUME)
             .putExtra(EXTRA_RESUME_PACKAGE, pkg)
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
@@ -512,7 +515,7 @@ open class MediaWidgetProvider : AppWidgetProvider() {
     } catch (_: Throwable) { null }
 
     private fun customActionPendingIntent(ctx: Context, actionName: String, widgetId: Int): PendingIntent {
-        val intent = Intent(ctx, MediaWidgetProvider::class.java)
+        val intent = Intent(ctx, WidgetActionReceiver::class.java)
             .setAction(ACTION_CUSTOM)
             .putExtra(EXTRA_CUSTOM_ACTION_NAME, actionName)
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
@@ -523,7 +526,7 @@ open class MediaWidgetProvider : AppWidgetProvider() {
     }
 
     private fun transportIntent(ctx: Context, action: String, widgetId: Int): PendingIntent {
-        val intent = Intent(ctx, MediaWidgetProvider::class.java)
+        val intent = Intent(ctx, WidgetActionReceiver::class.java)
             .setAction(action)
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
         return PendingIntent.getBroadcast(
@@ -584,6 +587,13 @@ open class MediaWidgetProvider : AppWidgetProvider() {
 class MediaWidgetCardProvider : MediaWidgetProvider()
 
 class MediaWidgetLargeProvider : MediaWidgetProvider()
+
+/**
+ * Empfängt die Knopf-Tipps aller Widgets (Play, Weiter, Zurück, Aktionen,
+ * App-Wechsel, Wiederstart). Nicht exportiert: nur die PendingIntents dieser
+ * App erreichen ihn, andere Apps können darüber nichts steuern oder starten.
+ */
+class WidgetActionReceiver : MediaWidgetProvider()
 
 private fun MediaMetadata.titleOrNull(): String? =
     (getString(MediaMetadata.METADATA_KEY_TITLE) ?: getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE))

@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.service.notification.NotificationListenerService
 import android.util.Log
+import androidx.annotation.VisibleForTesting
 
 /**
  * Required for MediaSessionManager.getActiveSessions() permission AND
@@ -76,7 +77,8 @@ class NotifListener : NotificationListenerService() {
             return false
         }
 
-        private fun pick(
+        @VisibleForTesting
+        internal fun pick(
             actions: Array<Notification.Action>,
             compact: IntArray?,
             kind: Transport,
