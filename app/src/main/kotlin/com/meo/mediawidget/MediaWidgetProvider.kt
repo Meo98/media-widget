@@ -87,41 +87,41 @@ open class MediaWidgetProvider : AppWidgetProvider() {
             Log.d(TAG, "transport ${intent.action} pkg=${controller.packageName} actions=${controller.playbackState?.actions}")
         }
 
-        // Sonos ignoriert transportControls und Medientasten; die Knoepfe seiner
-        // Medien-Benachrichtigung funktionieren. Zuerst die, dann Medientasten.
-        val useKeys = controller.packageName in MEDIA_KEY_PACKAGES
-        val pkgName = controller.packageName
-        val playingNow = controller.playbackState?.state == PlaybackState.STATE_PLAYING
+        // Sonos ignoriert transportControls; die Knöpfe seiner Medien-Benachrichtigung
+        // funktionieren. Für diese Apps zuerst die, dann Medientasten als Rückfall.
+        val transport = when (intent.action) {
+            ACTION_PLAY_PAUSE -> NotifListener.Transport.PLAY_PAUSE
+            ACTION_NEXT -> NotifListener.Transport.NEXT
+            ACTION_PREV -> NotifListener.Transport.PREV
+            else -> null
+        }
+        if (transport != null && controller.packageName in NOTIFICATION_TRANSPORT_PACKAGES) {
+            val playing = controller.playbackState?.state == PlaybackState.STATE_PLAYING
+            if (!NotifListener.fireTransport(controller.packageName, transport, playing)) {
+                sendMediaKey(controller, mediaKeyFor(transport, playing))
+            }
+            return
+        }
 
         when (intent.action) {
             ACTION_PLAY_PAUSE -> {
-                if (useKeys) {
-                    if (!NotifListener.fireTransport(pkgName, NotifListener.Transport.PLAY_PAUSE, playingNow)) {
-                        sendMediaKey(controller, if (playingNow) KeyEvent.KEYCODE_MEDIA_PAUSE else KeyEvent.KEYCODE_MEDIA_PLAY)
-                    }
-                } else if (playingNow) controller.transportControls.pause()
+                if (controller.playbackState?.state == PlaybackState.STATE_PLAYING) controller.transportControls.pause()
                 else controller.transportControls.play()
             }
-            ACTION_NEXT -> {
-                if (useKeys) {
-                    if (!NotifListener.fireTransport(pkgName, NotifListener.Transport.NEXT, playingNow)) {
-                        sendMediaKey(controller, KeyEvent.KEYCODE_MEDIA_NEXT)
-                    }
-                } else controller.transportControls.skipToNext()
-            }
-            ACTION_PREV -> {
-                if (useKeys) {
-                    if (!NotifListener.fireTransport(pkgName, NotifListener.Transport.PREV, playingNow)) {
-                        sendMediaKey(controller, KeyEvent.KEYCODE_MEDIA_PREVIOUS)
-                    }
-                } else controller.transportControls.skipToPrevious()
-            }
+            ACTION_NEXT -> controller.transportControls.skipToNext()
+            ACTION_PREV -> controller.transportControls.skipToPrevious()
             ACTION_CUSTOM -> {
                 val name = intent.getStringExtra(EXTRA_CUSTOM_ACTION_NAME) ?: return
                 controller.transportControls.sendCustomAction(name, null)
             }
         }
         // Kein manuelles Neuzeichnen: MediaSessionTracker meldet sich, sobald die App reagiert hat.
+    }
+
+    private fun mediaKeyFor(transport: NotifListener.Transport, playing: Boolean): Int = when (transport) {
+        NotifListener.Transport.PLAY_PAUSE -> if (playing) KeyEvent.KEYCODE_MEDIA_PAUSE else KeyEvent.KEYCODE_MEDIA_PLAY
+        NotifListener.Transport.NEXT -> KeyEvent.KEYCODE_MEDIA_NEXT
+        NotifListener.Transport.PREV -> KeyEvent.KEYCODE_MEDIA_PREVIOUS
     }
 
     /** Schickt eine Medientaste (Drücken + Loslassen) direkt an die Session. */
@@ -557,8 +557,11 @@ open class MediaWidgetProvider : AppWidgetProvider() {
         const val EXTRA_RESUME_PACKAGE = "resume_package"
         private val TRANSPORT_ACTIONS = setOf(ACTION_PLAY_PAUSE, ACTION_NEXT, ACTION_PREV, ACTION_CUSTOM)
 
-        /** Apps, deren Session Medientasten statt transportControls braucht (Sonos S2 und S1). */
-        private val MEDIA_KEY_PACKAGES = setOf("com.sonos.acr2", "com.sonos.acr")
+        /**
+         * Apps, deren Session transportControls ignoriert: Play/Pause/Weiter/Zurück laufen
+         * über die Knöpfe ihrer Medien-Benachrichtigung (Sonos S2 und S1).
+         */
+        private val NOTIFICATION_TRANSPORT_PACKAGES = setOf("com.sonos.acr2", "com.sonos.acr")
 
         /**
          * Zeichnet alle Widgets neu. Direkt im Prozess statt per Broadcast:

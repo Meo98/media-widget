@@ -58,8 +58,8 @@ class NotifListener : NotificationListenerService() {
          */
         fun fireTransport(pkg: String, kind: Transport, playing: Boolean): Boolean {
             val svc = instance ?: return false
-            val notifications = try { svc.activeNotifications } catch (_: Throwable) { return false }
-            for (sbn in notifications) {
+            val notifications = try { svc.activeNotifications } catch (_: RuntimeException) { return false }
+            for (sbn in notifications.orEmpty()) {
                 if (sbn.packageName != pkg) continue
                 val n = sbn.notification
                 val isMedia = n.extras.containsKey(Notification.EXTRA_MEDIA_SESSION) ||
@@ -69,33 +69,44 @@ class NotifListener : NotificationListenerService() {
                 if (Log.isLoggable(TAG, Log.DEBUG)) {
                     Log.d(TAG, "notif actions for $pkg: " + actions.joinToString { "'${it.title}'" })
                 }
-                val action = pick(actions, kind, playing) ?: continue
-                val pi = action.actionIntent ?: continue
+                val pi = pick(actions, n.extras.getIntArray(Notification.EXTRA_COMPACT_ACTIONS), kind, playing)
+                    ?.actionIntent ?: continue
                 return try { pi.send(); true } catch (_: PendingIntent.CanceledException) { false }
             }
             return false
         }
 
-        private fun pick(actions: Array<Notification.Action>, kind: Transport, playing: Boolean): Notification.Action? {
-            fun title(a: Notification.Action) = a.title?.toString()?.lowercase().orEmpty()
+        private fun pick(
+            actions: Array<Notification.Action>,
+            compact: IntArray?,
+            kind: Transport,
+            playing: Boolean,
+        ): Notification.Action? {
+            val titles = actions.map { it.title?.toString()?.lowercase().orEmpty() }
+            fun first(match: (String) -> Boolean) = titles.indexOfFirst(match).takeIf { it >= 0 }?.let { actions[it] }
             fun isPrev(t: String) = "prev" in t || "back" in t || "rewind" in t
             fun isNext(t: String) = !isPrev(t) && ("next" in t || "forward" in t || "skip" in t)
+
             val byTitle = when (kind) {
-                Transport.PLAY_PAUSE -> actions.firstOrNull {
-                    val t = title(it)
-                    if (playing) "pause" in t || "stop" in t else "play" in t && "list" !in t
-                }
-                Transport.NEXT -> actions.firstOrNull { isNext(title(it)) }
-                Transport.PREV -> actions.firstOrNull { isPrev(title(it)) }
+                // Pause vor Stop: manche Apps zeigen beide, Stop beendet die Wiedergabe ganz.
+                Transport.PLAY_PAUSE ->
+                    if (playing) first { "pause" in it } ?: first { "stop" in it }
+                    else first { "play" in it && "list" !in it }
+                Transport.NEXT -> first(::isNext)
+                Transport.PREV -> first(::isPrev)
             }
             if (byTitle != null) return byTitle
-            // Ohne lesbare Titel: übliche Reihenfolge Zurück, Play/Pause, Weiter
-            if (actions.size < 3) return null
-            return when (kind) {
-                Transport.PREV -> actions[0]
-                Transport.PLAY_PAUSE -> actions[1]
-                Transport.NEXT -> actions[2]
-            }
+
+            // Ohne passende Titel (z. B. andere Sprache): die kompakte Ansicht der
+            // Benachrichtigung ist fast immer Zurück, Play/Pause, Weiter; sonst die
+            // ersten drei Knöpfe in derselben Reihenfolge.
+            val order = compact?.takeIf { it.size == 3 && it.all { i -> i in actions.indices } }
+                ?: if (actions.size >= 3) intArrayOf(0, 1, 2) else return null
+            return actions[when (kind) {
+                Transport.PREV -> order[0]
+                Transport.PLAY_PAUSE -> order[1]
+                Transport.NEXT -> order[2]
+            }]
         }
     }
 }

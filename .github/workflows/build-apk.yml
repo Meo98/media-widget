@@ -30,15 +30,16 @@ jobs:
             app/build/outputs/apk/debug/*.apk
             apk-sha256.txt
 
+      # Eine feste Vorabversion "debug-build", bei jedem Lauf neu erstellt, damit
+      # Tag, Commit und APK immer zusammenpassen. Direkt-Link zum APK:
+      # releases/download/debug-build/app-debug.apk
       - name: Publish debug APK as pre-release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: sonos-test
-          name: Sonos test build
-          target_commitish: ${{ github.sha }}
-          prerelease: true
-          make_latest: false
-          body: Debug build from branch ${{ github.ref_name }} (commit ${{ github.sha }}).
-          files: |
-            app/build/outputs/apk/debug/*.apk
-            apk-sha256.txt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete debug-build --cleanup-tag --yes || true
+          gh release create debug-build \
+            app/build/outputs/apk/debug/*.apk apk-sha256.txt \
+            --prerelease --latest=false --target "$GITHUB_SHA" \
+            --title "Debug build ($GITHUB_REF_NAME)" \
+            --notes "Debug build from branch $GITHUB_REF_NAME, commit $GITHUB_SHA."
