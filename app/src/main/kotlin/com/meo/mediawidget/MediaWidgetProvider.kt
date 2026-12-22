@@ -21,6 +21,10 @@ import android.util.TypedValue
 import android.view.KeyEvent
 import android.view.View
 import android.widget.RemoteViews
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
 open class MediaWidgetProvider : AppWidgetProvider() {
@@ -42,7 +46,7 @@ open class MediaWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(ctx: Context, manager: AppWidgetManager, ids: IntArray) {
         val repo = SettingsRepo(ctx)
-        ids.forEach { id -> renderInto(ctx, manager, repo, id) }
+        runAsync { ids.forEach { id -> renderInto(ctx, manager, repo, id) } }
     }
 
     override fun onAppWidgetOptionsChanged(
@@ -50,13 +54,13 @@ open class MediaWidgetProvider : AppWidgetProvider() {
         id: Int, newOptions: Bundle?
     ) {
         super.onAppWidgetOptionsChanged(ctx, manager, id, newOptions)
-        renderInto(ctx, manager, SettingsRepo(ctx), id)
+        runAsync { renderInto(ctx, manager, SettingsRepo(ctx), id) }
     }
 
     override fun onDeleted(ctx: Context, ids: IntArray) {
         super.onDeleted(ctx, ids)
         val repo = SettingsRepo(ctx)
-        runBlocking { ids.forEach { repo.clearWidget(it) } }
+        runAsync { ids.forEach { repo.clearWidget(it) } }
     }
 
     override fun onReceive(ctx: Context, intent: Intent) {
@@ -70,8 +74,10 @@ open class MediaWidgetProvider : AppWidgetProvider() {
         if (intent.action == ACTION_SWITCH_APP) {
             val pkg = intent.getStringExtra(EXTRA_SWITCH_APP_PACKAGE) ?: return
             if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-                runBlocking { SettingsRepo(ctx).writeWidgetSelectedApp(widgetId, pkg) }
-                requestUpdate(ctx)
+                runAsync {
+                    SettingsRepo(ctx).writeWidgetSelectedApp(widgetId, pkg)
+                    requestUpdate(ctx)
+                }
             }
             return
         }
@@ -124,6 +130,14 @@ open class MediaWidgetProvider : AppWidgetProvider() {
             }
         }
         // Kein manuelles Neuzeichnen: MediaSessionTracker meldet sich, sobald die App reagiert hat.
+    }
+
+    /** Läuft abseits des Hauptthreads; goAsync() hält den Empfänger bis zum Ende am Leben. */
+    private fun runAsync(block: suspend () -> Unit) {
+        val pending = goAsync()
+        scope.launch {
+            try { block() } finally { pending?.finish() }
+        }
     }
 
     private fun mediaKeyFor(transport: NotifListener.Transport, playing: Boolean): Int = when (transport) {
@@ -196,8 +210,8 @@ open class MediaWidgetProvider : AppWidgetProvider() {
     private fun isInstalled(ctx: Context, pkg: String): Boolean =
         ctx.packageManager.getLaunchIntentForPackage(pkg) != null
 
-    private fun renderInto(ctx: Context, manager: AppWidgetManager, repo: SettingsRepo, id: Int) {
-        val config = runBlocking { repo.resolve(id) }
+    private suspend fun renderInto(ctx: Context, manager: AppWidgetManager, repo: SettingsRepo, id: Int) {
+        val config = repo.resolve(id)
         // Tatsächliche Grösse aus den Optionen lesen; die setzt der Launcher.
         val opts = manager.getAppWidgetOptions(id)
         val w = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 210).toFloat()
@@ -566,6 +580,7 @@ open class MediaWidgetProvider : AppWidgetProvider() {
             R.id.app_switcher_5, R.id.app_switcher_6, R.id.app_switcher_7, R.id.app_switcher_8
         )
         private val appIconCache = LruCache<String, Bitmap>(24)
+        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
         /**
          * Apps, deren Session transportControls ignoriert: Play/Pause/Weiter/Zurück laufen
