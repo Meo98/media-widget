@@ -2,7 +2,9 @@ name: Release APK
 
 # Trigger on version tag push (e.g. v0.2.2, v1.0.0).
 # To cut a release: bump versionCode/versionName in app/build.gradle.kts,
-# commit, then `git tag v0.2.3 && git push --tags`.
+# commit and push, then tag that commit and push only the tag:
+#   git tag -a v0.2.3 -m "Release 0.2.3" && git push origin v0.2.3
+# The tag must equal "v" + versionName, otherwise the build is refused.
 on:
   push:
     tags:
@@ -30,6 +32,17 @@ jobs:
         run: |
           if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
             echo "Refusing to release: tag '$TAG' is not vX.Y.Z." >&2
+            exit 1
+          fi
+
+      # Refuse to build when the tagged commit still carries another versionName.
+      - name: Check tag matches versionName
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          NAME=$(grep -E '^[[:space:]]*versionName[[:space:]]*=' app/build.gradle.kts | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
+          if [ "v$NAME" != "$TAG" ]; then
+            echo "Refusing to release: tag '$TAG' does not match versionName '$NAME' in app/build.gradle.kts." >&2
             exit 1
           fi
 
