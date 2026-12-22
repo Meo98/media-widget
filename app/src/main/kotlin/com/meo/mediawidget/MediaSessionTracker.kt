@@ -37,7 +37,7 @@ object MediaSessionTracker {
             msm.addOnActiveSessionsChangedListener(listener, component, mainHandler)
             msm.getActiveSessions(component)
         } catch (_: SecurityException) {
-            try { msm.removeOnActiveSessionsChangedListener(listener) } catch (_: Throwable) {}
+            try { msm.removeOnActiveSessionsChangedListener(listener) } catch (_: Exception) {}
             return
         }
 
@@ -61,7 +61,7 @@ object MediaSessionTracker {
     }
 
     private fun safeUnregister(controller: MediaController, cb: MediaController.Callback) {
-        try { controller.unregisterCallback(cb) } catch (_: Throwable) {}
+        try { controller.unregisterCallback(cb) } catch (_: Exception) {}
     }
 
     private fun rebind(controllers: List<MediaController>) {

@@ -71,7 +71,7 @@ object MediaMemory {
 
     fun cover(ctx: Context, pkg: String): Bitmap? = try {
         coverFile(ctx, pkg).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
-    } catch (_: Throwable) { null }
+    } catch (_: Exception) { null }
 
     /**
      * Alle Apps, die je eine Session offen hatten — auch Anruf-Apps, die nie
@@ -171,7 +171,7 @@ object MediaMemory {
 
     private fun deleteCoverAsync(file: File) {
         io.execute {
-            try { file.delete() } catch (_: Throwable) {}
+            try { file.delete() } catch (_: Exception) {}
         }
     }
 
@@ -193,7 +193,7 @@ object MediaMemory {
                 } else art
                 val ok = tmp.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 88, it) }
                 if (ok && tmp.renameTo(file)) Unit else tmp.delete()
-            } catch (_: Throwable) {
+            } catch (_: Exception) {
                 tmp.delete() // Cover ist Zugabe, kein Muss
             } finally {
                 scaled?.recycle()

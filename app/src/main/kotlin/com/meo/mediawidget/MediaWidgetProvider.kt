@@ -154,7 +154,7 @@ open class MediaWidgetProvider : AppWidgetProvider() {
                     try {
                         ctx.packageManager.getLaunchIntentForPackage(pkg)
                             ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)?.let { ctx.startActivity(it) }
-                    } catch (_: Throwable) {}
+                    } catch (_: Exception) {}
                     requestUpdate(ctx)
                 }
             } finally {
@@ -207,7 +207,7 @@ open class MediaWidgetProvider : AppWidgetProvider() {
 
     private fun demoCover(ctx: Context): Bitmap? = try {
         ctx.getDrawable(R.drawable.preview_cover)?.let { drawableToBitmap(it, 384) }
-    } catch (_: Throwable) { null }
+    } catch (_: Exception) { null }
 
     /**
      * Setzt das Cover quadratisch und so gross, wie die Stufe Platz lässt.
@@ -337,7 +337,7 @@ open class MediaWidgetProvider : AppWidgetProvider() {
                 val durSec = (durMs / 1000L).coerceIn(1L, Int.MAX_VALUE.toLong()).toInt()
                 rv.setProgressBar(R.id.progress, durSec, posSec, false)
                 rv.setViewVisibility(R.id.progress, View.VISIBLE)
-            } catch (_: Throwable) {
+            } catch (_: Exception) {
                 tryVisibility(rv, R.id.progress, View.GONE)
             }
         } else {
@@ -353,8 +353,8 @@ open class MediaWidgetProvider : AppWidgetProvider() {
             ?: transportIntent(ctx, ACTION_PLAY_PAUSE, widgetId)
         rv.setOnClickPendingIntent(R.id.btn_play_pause, playIntent)
         // Zurück/Weiter fehlen in der kleinsten Stufe; fehlende Ids ignoriert RemoteViews.
-        try { rv.setOnClickPendingIntent(R.id.btn_prev, transportIntent(ctx, ACTION_PREV, widgetId)) } catch (_: Throwable) {}
-        try { rv.setOnClickPendingIntent(R.id.btn_next, transportIntent(ctx, ACTION_NEXT, widgetId)) } catch (_: Throwable) {}
+        try { rv.setOnClickPendingIntent(R.id.btn_prev, transportIntent(ctx, ACTION_PREV, widgetId)) } catch (_: Exception) {}
+        try { rv.setOnClickPendingIntent(R.id.btn_next, transportIntent(ctx, ACTION_NEXT, widgetId)) } catch (_: Exception) {}
 
         val pkg = shown.pkg
         if (config.openAppOnCoverTap && pkg != null) {
@@ -367,16 +367,16 @@ open class MediaWidgetProvider : AppWidgetProvider() {
                     )
                     rv.setOnClickPendingIntent(R.id.cover, pi)
                 }
-            } catch (_: Throwable) {}
+            } catch (_: Exception) {}
         }
     }
 
     private fun tryInt(rv: RemoteViews, viewId: Int, method: String, value: Int) {
-        try { rv.setInt(viewId, method, value) } catch (_: Throwable) {}
+        try { rv.setInt(viewId, method, value) } catch (_: Exception) {}
     }
 
     private fun tryVisibility(rv: RemoteViews, viewId: Int, visibility: Int) {
-        try { rv.setViewVisibility(viewId, visibility) } catch (_: Throwable) {}
+        try { rv.setViewVisibility(viewId, visibility) } catch (_: Exception) {}
     }
 
     private fun bindAppActions(
@@ -474,7 +474,7 @@ open class MediaWidgetProvider : AppWidgetProvider() {
         return try {
             val drawable = ctx.packageManager.getApplicationIcon(pkg)
             drawableToBitmap(drawable, size)?.also { appIconCache.put(key, it) }
-        } catch (_: Throwable) { null }
+        } catch (_: Exception) { null }
     }
 
     private fun switchAppPendingIntent(ctx: Context, pkg: String, widgetId: Int): PendingIntent {
@@ -511,7 +511,7 @@ open class MediaWidgetProvider : AppWidgetProvider() {
         val drawable = foreign.getDrawable(iconRes, null) ?: return null
         val size = (24 * ctx.resources.displayMetrics.density).toInt()
         drawableToBitmap(drawable, size)
-    } catch (_: Throwable) { null }
+    } catch (_: Exception) { null }
 
     private fun customActionPendingIntent(ctx: Context, actionName: String, widgetId: Int): PendingIntent {
         val intent = Intent(ctx, WidgetActionReceiver::class.java)
@@ -536,11 +536,11 @@ open class MediaWidgetProvider : AppWidgetProvider() {
 
     /** Toleranter Setter: ignoriert Views, die es in dieser Layout-Stufe nicht gibt. */
     private fun tryText(rv: RemoteViews, viewId: Int, text: CharSequence) {
-        try { rv.setTextViewText(viewId, text) } catch (_: Throwable) {}
+        try { rv.setTextViewText(viewId, text) } catch (_: Exception) {}
     }
 
     private fun tryImageRes(rv: RemoteViews, viewId: Int, resId: Int) {
-        try { rv.setImageViewResource(viewId, resId) } catch (_: Throwable) {}
+        try { rv.setImageViewResource(viewId, resId) } catch (_: Exception) {}
     }
 
     companion object {
