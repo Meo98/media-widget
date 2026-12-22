@@ -59,7 +59,7 @@ object MediaMemory {
     private val io = Executors.newSingleThreadExecutor()
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    private fun coverFile(ctx: Context, pkg: String) = File(File(ctx.filesDir, "covers").apply { mkdirs() }, "$pkg.jpg")
+    private fun coverFile(ctx: Context, pkg: String) = File(File(ctx.filesDir, "covers"), "$pkg.jpg")
 
     fun get(ctx: Context, pkg: String): Remembered? =
         prefs(ctx).getString(pkg, null)?.let { Remembered.fromJson(pkg, it) }
@@ -81,6 +81,7 @@ object MediaMemory {
         ctx.getSharedPreferences(PREFS_SEEN, Context.MODE_PRIVATE).getStringSet(KEY_SEEN, emptySet()).orEmpty()
 
     private fun noteSeen(ctx: Context, pkgs: List<String>) {
+        if (pkgs.isEmpty()) return
         val known = seenPackages(ctx)
         if (known.containsAll(pkgs)) return
         ctx.getSharedPreferences(PREFS_SEEN, Context.MODE_PRIVATE).edit()
@@ -100,7 +101,7 @@ object MediaMemory {
 
     fun forget(ctx: Context, pkg: String) {
         prefs(ctx).edit().remove(pkg).apply()
-        coverFile(ctx, pkg).delete()
+        deleteCoverAsync(coverFile(ctx, pkg))
     }
 
     /**
@@ -114,6 +115,8 @@ object MediaMemory {
         val p = prefs(ctx)
         val edit = p.edit()
         val livePkgs = mutableSetOf<String>()
+        val all = all(ctx)
+        val existingByPkg = all.associateBy { it.pkg }
         noteSeen(ctx, controllers.map { it.packageName })
 
         for (c in controllers) {
@@ -124,7 +127,7 @@ object MediaMemory {
             if (SessionFilter.isCall(c.playbackInfo?.audioAttributes?.usage)) continue
             if (!livePkgs.add(c.packageName)) continue
 
-            val old = get(ctx, c.packageName)
+            val old = existingByPkg[c.packageName]
             val playing = c.playbackState?.state == PlaybackState.STATE_PLAYING
             val artist = md?.getString(MediaMetadata.METADATA_KEY_ARTIST)
                 ?: md?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST) ?: ""
@@ -139,43 +142,62 @@ object MediaMemory {
                 durationMs = md?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L,
                 playing = playing,
                 playingSince = if (startedNow) now else old?.playingSince ?: 0L,
-                savedAt = if (playing || trackChanged || old == null) now else old.savedAt
+                savedAt = if (playing || trackChanged) now else old.savedAt
             )
             if (entry != old) edit.putString(c.packageName, entry.toJson())
 
             val file = coverFile(ctx, c.packageName)
             if (!keepDetails) {
-                file.delete()
+                deleteCoverAsync(file)
             } else if (trackChanged || !file.exists()) {
                 val art = md?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
                     ?: md?.getBitmap(MediaMetadata.METADATA_KEY_ART)
-                if (art != null) saveCover(file, art) else if (trackChanged) file.delete()
+                if (art != null) saveCover(file, art) else if (trackChanged) deleteCoverAsync(file)
             }
         }
 
-        // Apps, deren Session verschwunden ist, spielen nicht mehr.
-        val all = all(ctx)
-        all.filter { it.playing && it.pkg !in livePkgs }
-            .forEach { edit.putString(it.pkg, it.copy(playing = false).toJson()) }
-
         // Älteste Einträge verwerfen, lebende nie.
-        all.filter { it.pkg !in livePkgs }.drop((MAX_ENTRIES - livePkgs.size).coerceAtLeast(0))
-            .forEach { edit.remove(it.pkg); coverFile(ctx, it.pkg).delete() }
+        val stale = all.filter { it.pkg !in livePkgs }
+        val keepCount = (MAX_ENTRIES - livePkgs.size).coerceAtLeast(0)
+        // Nur für behaltene Einträge playing=false sichern.
+        stale.take(keepCount)
+            .filter { it.playing }
+            .forEach { edit.putString(it.pkg, it.copy(playing = false).toJson()) }
+        stale.drop(keepCount)
+            .forEach { edit.remove(it.pkg); deleteCoverAsync(coverFile(ctx, it.pkg)) }
 
         edit.apply()
     }
 
-    private fun saveCover(file: File, art: Bitmap) {
+    private fun deleteCoverAsync(file: File) {
         io.execute {
+            try { file.delete() } catch (_: Throwable) {}
+        }
+    }
+
+    private fun saveCover(file: File, art: Bitmap) {
+        if (art.width <= 0 || art.height <= 0) return
+        io.execute {
+            val tmp = File(file.path + ".tmp")
+            var scaled: Bitmap? = null
             try {
+                file.parentFile?.mkdirs()
                 val scale = COVER_PX.toFloat() / maxOf(art.width, art.height)
-                val bmp = if (scale < 1f) Bitmap.createScaledBitmap(
-                    art, (art.width * scale).toInt(), (art.height * scale).toInt(), true
-                ) else art
-                val tmp = File(file.path + ".tmp")
-                tmp.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 88, it) }
-                tmp.renameTo(file)
-            } catch (_: Throwable) { /* Cover ist Zugabe, kein Muss */ }
+                val bmp = if (scale < 1f) {
+                    Bitmap.createScaledBitmap(
+                        art,
+                        (art.width * scale).toInt().coerceAtLeast(1),
+                        (art.height * scale).toInt().coerceAtLeast(1),
+                        true
+                    ).also { if (it !== art) scaled = it }
+                } else art
+                val ok = tmp.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+                if (ok && tmp.renameTo(file)) Unit else tmp.delete()
+            } catch (_: Throwable) {
+                tmp.delete() // Cover ist Zugabe, kein Muss
+            } finally {
+                scaled?.recycle()
+            }
         }
     }
 }

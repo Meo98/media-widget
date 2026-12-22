@@ -1,6 +1,5 @@
 package com.meo.mediawidget
 
-import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -10,6 +9,12 @@ import androidx.core.graphics.scale
 
 object BlurHelper {
 
+    private val tintPaint = Paint().apply {
+        isAntiAlias = true
+        isFilterBitmap = true
+        colorFilter = PorterDuffColorFilter(0x66000000, PorterDuff.Mode.SRC_ATOP)
+    }
+
     /**
      * Unscharfer Hintergrund aus dem Cover. RenderEffect gibt es für
      * RemoteViews-Bitmaps nicht, also von Hand:
@@ -18,45 +23,63 @@ object BlurHelper {
      *  3. in zwei Schritten weich hochskalieren,
      *  4. 40 % Schwarz darüber, damit heller Text lesbar bleibt.
      */
-    fun blurForGlass(src: Bitmap, ctx: Context): Bitmap {
-        val small = src.scale(SMALL, SMALL, true)
-        val px = IntArray(SMALL * SMALL)
-        small.getPixels(px, 0, SMALL, 0, 0, SMALL, SMALL)
-        repeat(2) { boxBlur(px, SMALL, SMALL, RADIUS) }
-        val blurred = Bitmap.createBitmap(px, SMALL, SMALL, Bitmap.Config.ARGB_8888)
-        val mid = blurred.scale(SMALL * 3, SMALL * 3, true)
-        val big = mid.scale(OUT, OUT, true)
-
-        val tinted = Bitmap.createBitmap(OUT, OUT, Bitmap.Config.ARGB_8888)
-        val paint = Paint().apply {
-            isAntiAlias = true
-            isFilterBitmap = true
-            colorFilter = PorterDuffColorFilter(0x66000000, PorterDuff.Mode.SRC_ATOP)
-        }
-        Canvas(tinted).drawBitmap(big, 0f, 0f, paint)
-        if (small !== src) small.recycle()
-        blurred.recycle(); mid.recycle(); big.recycle()
-        return tinted
-    }
-
-    /** Kastenfilter, erst waagrecht, dann senkrecht. Ränder werden wiederholt. */
-    private fun boxBlur(px: IntArray, w: Int, h: Int, r: Int) {
-        val tmp = IntArray(px.size)
-        pass(px, tmp, w, h, r, horizontal = true)
-        pass(tmp, px, w, h, r, horizontal = false)
-    }
-
-    private fun pass(src: IntArray, dst: IntArray, w: Int, h: Int, r: Int, horizontal: Boolean) {
-        val n = 2 * r + 1
-        for (y in 0 until h) for (x in 0 until w) {
-            var red = 0; var green = 0; var blue = 0
-            for (k in -r..r) {
-                val sx = if (horizontal) (x + k).coerceIn(0, w - 1) else x
-                val sy = if (horizontal) y else (y + k).coerceIn(0, h - 1)
-                val c = src[sy * w + sx]
-                red += (c shr 16) and 0xFF; green += (c shr 8) and 0xFF; blue += c and 0xFF
+    fun blurForGlass(src: Bitmap): Bitmap {
+        var small: Bitmap? = null
+        var blurred: Bitmap? = null
+        var mid: Bitmap? = null
+        var big: Bitmap? = null
+        try {
+            small = src.scale(SMALL, SMALL, true)
+            val px = IntArray(SMALL * SMALL)
+            val tmp = IntArray(px.size)
+            small.getPixels(px, 0, SMALL, 0, 0, SMALL, SMALL)
+            repeat(2) {
+                pass(px, tmp, SMALL, SMALL, RADIUS, horizontal = true)
+                pass(tmp, px, SMALL, SMALL, RADIUS, horizontal = false)
             }
-            dst[y * w + x] = (0xFF shl 24) or ((red / n) shl 16) or ((green / n) shl 8) or (blue / n)
+            blurred = Bitmap.createBitmap(px, SMALL, SMALL, Bitmap.Config.ARGB_8888)
+            mid = blurred.scale(SMALL * 3, SMALL * 3, true)
+            big = mid.scale(OUT, OUT, true)
+
+            return Bitmap.createBitmap(OUT, OUT, Bitmap.Config.ARGB_8888).also { tinted ->
+                Canvas(tinted).drawBitmap(big, 0f, 0f, tintPaint)
+            }
+        } finally {
+            if (small != null && small !== src) small.recycle()
+            if (blurred != null && blurred !== mid) blurred.recycle()
+            if (mid != null && mid !== big) mid.recycle()
+            big?.recycle()
+        }
+    }
+
+    /** O(w*h) Kastenfilter mit gleitendem Fenster, waagrecht oder senkrecht. Ränder werden wiederholt. */
+    @androidx.annotation.VisibleForTesting
+    internal fun pass(src: IntArray, dst: IntArray, w: Int, h: Int, r: Int, horizontal: Boolean) {
+        val n = 2 * r + 1
+        val outer = if (horizontal) h else w
+        val inner = if (horizontal) w else h
+        val stride = if (horizontal) 1 else w
+        val rowStep = if (horizontal) w else 1
+
+        for (o in 0 until outer) {
+            val base = o * rowStep
+            var red = 0
+            var green = 0
+            var blue = 0
+            for (k in -r..r) {
+                val c = src[base + k.coerceIn(0, inner - 1) * stride]
+                red += (c ushr 16) and 0xFF
+                green += (c ushr 8) and 0xFF
+                blue += c and 0xFF
+            }
+            for (i in 0 until inner) {
+                dst[base + i * stride] = (0xFF shl 24) or ((red / n) shl 16) or ((green / n) shl 8) or (blue / n)
+                val outC = src[base + (i - r).coerceIn(0, inner - 1) * stride]
+                val inC = src[base + (i + r + 1).coerceIn(0, inner - 1) * stride]
+                red += ((inC ushr 16) and 0xFF) - ((outC ushr 16) and 0xFF)
+                green += ((inC ushr 8) and 0xFF) - ((outC ushr 8) and 0xFF)
+                blue += (inC and 0xFF) - (outC and 0xFF)
+            }
         }
     }
 

@@ -9,6 +9,7 @@ import android.content.IntentFilter
 import android.service.notification.NotificationListenerService
 import android.util.Log
 import androidx.annotation.VisibleForTesting
+import java.util.Locale
 
 /**
  * Required for MediaSessionManager.getActiveSessions() permission AND
@@ -36,11 +37,25 @@ class NotifListener : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
+        cleanup()
+    }
+
+    override fun onDestroy() {
+        cleanup()
+        super.onDestroy()
+    }
+
+    private fun cleanup() {
         if (instance === this) instance = null
         MediaSessionTracker.stop()
         if (receiverRegistered) {
-            unregisterReceiver(configReceiver)
-            receiverRegistered = false
+            try {
+                unregisterReceiver(configReceiver)
+            } catch (_: IllegalArgumentException) {
+                // Already unregistered by the system during teardown.
+            } finally {
+                receiverRegistered = false
+            }
         }
     }
 
@@ -63,14 +78,15 @@ class NotifListener : NotificationListenerService() {
             for (sbn in notifications.orEmpty()) {
                 if (sbn.packageName != pkg) continue
                 val n = sbn.notification
-                val isMedia = n.extras.containsKey(Notification.EXTRA_MEDIA_SESSION) ||
+                val extras = n.extras ?: continue
+                val isMedia = extras.containsKey(Notification.EXTRA_MEDIA_SESSION) ||
                     n.category == Notification.CATEGORY_TRANSPORT
                 if (!isMedia) continue
                 val actions = n.actions ?: continue
                 if (Log.isLoggable(TAG, Log.DEBUG)) {
                     Log.d(TAG, "notif actions for $pkg: " + actions.joinToString { "'${it.title}'" })
                 }
-                val pi = pick(actions, n.extras.getIntArray(Notification.EXTRA_COMPACT_ACTIONS), kind, playing)
+                val pi = pick(actions, extras.getIntArray(Notification.EXTRA_COMPACT_ACTIONS), kind, playing)
                     ?.actionIntent ?: continue
                 return try { pi.send(); true } catch (_: PendingIntent.CanceledException) { false }
             }
@@ -84,7 +100,7 @@ class NotifListener : NotificationListenerService() {
             kind: Transport,
             playing: Boolean,
         ): Notification.Action? {
-            val titles = actions.map { it.title?.toString()?.lowercase().orEmpty() }
+            val titles = actions.map { it.title?.toString()?.lowercase(Locale.ROOT).orEmpty() }
             fun first(match: (String) -> Boolean) = titles.indexOfFirst(match).takeIf { it >= 0 }?.let { actions[it] }
             fun isPrev(t: String) = "prev" in t || "back" in t || "rewind" in t
             fun isNext(t: String) = !isPrev(t) && ("next" in t || "forward" in t || "skip" in t)

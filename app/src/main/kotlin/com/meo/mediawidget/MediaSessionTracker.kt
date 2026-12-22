@@ -23,7 +23,7 @@ object MediaSessionTracker {
         if (appContext != null) return  // already started
         val app = ctx.applicationContext
 
-        val msm = app.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
+        val msm = app.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager ?: return
         val component = ComponentName(app, NotifListener::class.java)
 
         val listener = MediaSessionManager.OnActiveSessionsChangedListener { controllers ->
@@ -53,11 +53,15 @@ object MediaSessionTracker {
         sessionsListener?.let { msm?.removeOnActiveSessionsChangedListener(it) }
         sessionsListener = null
 
-        controllerCallbacks.values.forEach { (controller, cb) -> controller.unregisterCallback(cb) }
+        controllerCallbacks.values.forEach { (controller, cb) -> safeUnregister(controller, cb) }
         controllerCallbacks.clear()
 
         mainHandler.removeCallbacks(pushUpdate)
         appContext = null
+    }
+
+    private fun safeUnregister(controller: MediaController, cb: MediaController.Callback) {
+        try { controller.unregisterCallback(cb) } catch (_: Throwable) {}
     }
 
     private fun rebind(controllers: List<MediaController>) {
@@ -66,18 +70,23 @@ object MediaSessionTracker {
         // unsubscribe controllers whose session token is no longer active
         val staleTokens = controllerCallbacks.keys.filterNot { it in incomingTokens }
         staleTokens.forEach { token ->
-            controllerCallbacks.remove(token)?.let { (controller, cb) -> controller.unregisterCallback(cb) }
+            controllerCallbacks.remove(token)?.let { (controller, cb) -> safeUnregister(controller, cb) }
         }
 
         // subscribe controllers whose session token isn't yet tracked
-        controllers.filterNot { it.sessionToken in controllerCallbacks }.forEach { controller ->
+        for (controller in controllers) {
+            val token = controller.sessionToken
+            if (token in controllerCallbacks) continue
             val cb = object : MediaController.Callback() {
                 override fun onPlaybackStateChanged(state: PlaybackState?) = scheduleUpdate()
                 override fun onMetadataChanged(metadata: MediaMetadata?) = scheduleUpdate()
-                override fun onSessionDestroyed() = scheduleUpdate()
+                override fun onSessionDestroyed() {
+                    controllerCallbacks.remove(token)?.let { (c, callback) -> safeUnregister(c, callback) }
+                    scheduleUpdate()
+                }
             }
             controller.registerCallback(cb, mainHandler)
-            controllerCallbacks[controller.sessionToken] = controller to cb
+            controllerCallbacks[token] = controller to cb
         }
     }
 
