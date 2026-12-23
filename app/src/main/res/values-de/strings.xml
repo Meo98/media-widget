@@ -116,4 +116,8 @@
     <string name="reset">Reset</string>
     <string name="permission_active">Benachrichtigungszugriff: aktiv</string>
     <string name="permission_inactive">Benachrichtigungszugriff: nicht erteilt</string>
+    <string name="help_title">Hilfe</string>
+    <string name="report_problem">Problem melden</string>
+    <string name="report_problem_help">Öffnet einen Fehlerbericht auf GitHub, Telefon, Launcher und Widget-Grössen sind schon eingetragen</string>
+    <string name="report_problem_privacy">Die App sendet nichts. Du siehst den ganzen Bericht im Browser und entscheidest dort. Er enthält die Namen deiner Media-Apps, aber keine Titel oder Interpreten.</string>
 </resources>

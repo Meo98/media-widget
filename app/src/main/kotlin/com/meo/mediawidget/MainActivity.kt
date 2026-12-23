@@ -73,6 +73,7 @@ class MainActivity : Activity() {
             addCustomStyles(custom)
             addApps(config, apps)
             addWidgets(overridden)
+            addHelp()
         }
     }
 
@@ -247,6 +248,22 @@ class MainActivity : Activity() {
                 }
             }
         })
+    }
+
+    /** Fehler melden: öffnet das vorausgefüllte GitHub-Formular im Browser. */
+    private fun addHelp() {
+        list.addView(ui.section(getString(R.string.help_title)))
+        list.addView(ui.card {
+            row(getString(R.string.report_problem), getString(R.string.report_problem_help), chevron = true) {
+                scope.launch {
+                    val url = withContext(Dispatchers.IO) { IssueReport.url(IssueReport.collect(this@MainActivity)) }
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                    } catch (_: ActivityNotFoundException) {}
+                }
+            }
+        })
+        list.addView(ui.footnote(getString(R.string.report_problem_privacy)))
     }
 
     /** Auswahl-Dialog des Systems; die Wahl gilt sofort beim Antippen. */

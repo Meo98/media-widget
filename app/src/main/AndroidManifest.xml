@@ -13,6 +13,11 @@
             <action android:name="android.intent.action.MAIN"/>
             <category android:name="android.intent.category.LAUNCHER"/>
         </intent>
+        <!-- Launcher für «Problem melden» (Launcher-Eigenheiten sind die häufigste Ursache) -->
+        <intent>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.HOME"/>
+        </intent>
         <intent>
             <action android:name="android.media.browse.MediaBrowserService"/>
         </intent>

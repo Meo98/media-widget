@@ -114,5 +114,9 @@
     <string name="reconfigure">Configure</string>
     <string name="reset">Reset</string>
     <string name="permission_active">Notification access: granted</string>
+    <string name="help_title">Help</string>
+    <string name="report_problem">Report a problem</string>
+    <string name="report_problem_help">Opens a bug report on GitHub with your phone, launcher and widget sizes filled in</string>
+    <string name="report_problem_privacy">Nothing is sent by the app. You see the whole report in the browser and decide there. It contains the names of your media apps, but no titles or artists.</string>
     <string name="permission_inactive">Notification access: not granted</string>
 </resources>
