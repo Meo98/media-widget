@@ -46,7 +46,7 @@ class SettingsRepo(private val ctx: Context) {
         val prefs = ctx.dataStore.data.first()
         return WidgetConfig(
             theme = Themes.find(prefs[Keys.GLOBAL_STYLE], Themes.parseCustom(prefs[Keys.CUSTOM_THEMES])),
-            appActionsMode = AppActionsMode.valueOf(prefs[Keys.GLOBAL_ACTIONS_MODE] ?: AppActionsMode.AUTO.name),
+            appActionsMode = parseActionsMode(prefs[Keys.GLOBAL_ACTIONS_MODE]),
             appActionsAllowRaw = prefs[Keys.GLOBAL_ACTIONS_RAW] ?: true,
             showProgressBar = prefs[Keys.GLOBAL_PROGRESS] ?: true,
             openAppOnCoverTap = prefs[Keys.GLOBAL_COVER_TAP] ?: true,
@@ -55,6 +55,9 @@ class SettingsRepo(private val ctx: Context) {
             appVisibility = appVisibility(prefs)
         )
     }
+
+    private fun parseActionsMode(name: String?): AppActionsMode =
+        AppActionsMode.entries.firstOrNull { it.name == name } ?: AppActionsMode.AUTO
 
     private fun appVisibility(prefs: Preferences): Map<String, Boolean> =
         prefs.asMap().entries
@@ -69,7 +72,7 @@ class SettingsRepo(private val ctx: Context) {
         return WidgetOverrides(
             themeId = prefs[Keys.widgetStyle(id)]?.takeIf { it != "INHERIT" },
             appActionsMode = prefs[Keys.widgetActionsMode(id)]?.takeIf { it != "INHERIT" }
-                ?.let { AppActionsMode.valueOf(it) },
+                ?.let { parseActionsMode(it) },
             appActionsAllowRaw = bool(Keys.widgetActionsRawSet(id), Keys.widgetActionsRaw(id)),
             showProgressBar = bool(Keys.widgetProgressSet(id), Keys.widgetProgress(id)),
             openAppOnCoverTap = bool(Keys.widgetCoverTapSet(id), Keys.widgetCoverTap(id))
@@ -95,7 +98,7 @@ class SettingsRepo(private val ctx: Context) {
                 ),
                 Themes.parseCustom(prefs[Keys.CUSTOM_THEMES])
             ),
-            appActionsMode = AppActionsMode.valueOf(SettingsResolver.resolveString(
+            appActionsMode = parseActionsMode(SettingsResolver.resolveString(
                 perWidget = prefs[Keys.widgetActionsMode(widgetId)],
                 global = prefs[Keys.GLOBAL_ACTIONS_MODE],
                 fallback = AppActionsMode.AUTO.name

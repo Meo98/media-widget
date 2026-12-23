@@ -73,7 +73,7 @@ def switcher(size, inline=False, margin=8):
             {'android:layout_marginStart="4dp"' if i > 1 else ''}
             android:scaleType="fitCenter"
             android:visibility="gone"
-            android:contentDescription="@string/app_switcher_desc"/>''' for i in (1, 2, 3))
+            android:contentDescription="@string/app_switcher_desc"/>''' for i in range(1, 9))
     pos = f'android:layout_marginStart="{margin}dp"' if inline else 'android:layout_gravity="top|end"\n        android:layout_margin="8dp"'
     return f'''<LinearLayout
         android:id="@+id/app_switcher_row"

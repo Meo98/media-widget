@@ -162,5 +162,45 @@
             android:scaleType="fitCenter"
             android:visibility="gone"
             android:contentDescription="@string/app_switcher_desc"/>
+<ImageView
+            android:id="@+id/app_switcher_4"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_marginStart="4dp"
+            android:scaleType="fitCenter"
+            android:visibility="gone"
+            android:contentDescription="@string/app_switcher_desc"/>
+<ImageView
+            android:id="@+id/app_switcher_5"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_marginStart="4dp"
+            android:scaleType="fitCenter"
+            android:visibility="gone"
+            android:contentDescription="@string/app_switcher_desc"/>
+<ImageView
+            android:id="@+id/app_switcher_6"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_marginStart="4dp"
+            android:scaleType="fitCenter"
+            android:visibility="gone"
+            android:contentDescription="@string/app_switcher_desc"/>
+<ImageView
+            android:id="@+id/app_switcher_7"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_marginStart="4dp"
+            android:scaleType="fitCenter"
+            android:visibility="gone"
+            android:contentDescription="@string/app_switcher_desc"/>
+<ImageView
+            android:id="@+id/app_switcher_8"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_marginStart="4dp"
+            android:scaleType="fitCenter"
+            android:visibility="gone"
+            android:contentDescription="@string/app_switcher_desc"/>
     </LinearLayout>
 </FrameLayout>

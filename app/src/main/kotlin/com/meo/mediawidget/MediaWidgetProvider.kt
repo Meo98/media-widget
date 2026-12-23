@@ -7,15 +7,24 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.Drawable
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.PlaybackState
 import android.os.Bundle
+import android.os.SystemClock
 import android.util.Log
+import android.util.LruCache
 import android.util.SizeF
 import android.util.TypedValue
+import android.view.KeyEvent
 import android.view.View
 import android.widget.RemoteViews
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
 open class MediaWidgetProvider : AppWidgetProvider() {
@@ -36,7 +45,8 @@ open class MediaWidgetProvider : AppWidgetProvider() {
     }
 
     override fun onUpdate(ctx: Context, manager: AppWidgetManager, ids: IntArray) {
-        ids.forEach { id -> renderInto(ctx, manager, id) }
+        val repo = SettingsRepo(ctx)
+        runAsync { ids.forEach { id -> renderInto(ctx, manager, repo, id) } }
     }
 
     override fun onAppWidgetOptionsChanged(
@@ -44,25 +54,30 @@ open class MediaWidgetProvider : AppWidgetProvider() {
         id: Int, newOptions: Bundle?
     ) {
         super.onAppWidgetOptionsChanged(ctx, manager, id, newOptions)
-        renderInto(ctx, manager, id)
+        runAsync { renderInto(ctx, manager, SettingsRepo(ctx), id) }
     }
 
     override fun onDeleted(ctx: Context, ids: IntArray) {
         super.onDeleted(ctx, ids)
         val repo = SettingsRepo(ctx)
-        runBlocking { ids.forEach { repo.clearWidget(it) } }
+        runAsync { ids.forEach { repo.clearWidget(it) } }
     }
 
     override fun onReceive(ctx: Context, intent: Intent) {
         super.onReceive(ctx, intent)
+        // Knopf-Tipps nur über den nicht exportierten [WidgetActionReceiver]: der
+        // exportierte Provider nähme sonst Befehle von jeder App auf dem Telefon an.
+        if (this !is WidgetActionReceiver) return
 
         val widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
 
         if (intent.action == ACTION_SWITCH_APP) {
             val pkg = intent.getStringExtra(EXTRA_SWITCH_APP_PACKAGE) ?: return
             if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-                runBlocking { SettingsRepo(ctx).writeWidgetSelectedApp(widgetId, pkg) }
-                requestUpdate(ctx)
+                runAsync {
+                    SettingsRepo(ctx).writeWidgetSelectedApp(widgetId, pkg)
+                    requestUpdate(ctx)
+                }
             }
             return
         }
@@ -75,11 +90,32 @@ open class MediaWidgetProvider : AppWidgetProvider() {
 
         // Knöpfe steuern die App, die DIESES Widget zeigt — nicht die global
         // zuletzt aktive. Die Widget-Id reist in den PendingIntent-Extras mit.
+        val repo = SettingsRepo(ctx)
         val config = runBlocking {
-            if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) SettingsRepo(ctx).resolve(widgetId)
-            else SettingsRepo(ctx).readGlobalConfig()
+            if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) repo.resolve(widgetId)
+            else repo.readGlobalConfig()
         }
         val controller = resolve(ctx, config).controller ?: return
+
+        if (Log.isLoggable(TAG, Log.DEBUG)) {
+            Log.d(TAG, "transport ${intent.action} pkg=${controller.packageName} actions=${controller.playbackState?.actions}")
+        }
+
+        // Sonos ignoriert transportControls; die Knöpfe seiner Medien-Benachrichtigung
+        // funktionieren. Für diese Apps zuerst die, dann Medientasten als Rückfall.
+        val transport = when (intent.action) {
+            ACTION_PLAY_PAUSE -> NotifListener.Transport.PLAY_PAUSE
+            ACTION_NEXT -> NotifListener.Transport.NEXT
+            ACTION_PREV -> NotifListener.Transport.PREV
+            else -> null
+        }
+        if (transport != null && controller.packageName in NOTIFICATION_TRANSPORT_PACKAGES) {
+            val playing = controller.playbackState?.state == PlaybackState.STATE_PLAYING
+            if (!NotifListener.fireTransport(controller.packageName, transport, playing)) {
+                sendMediaKey(controller, mediaKeyFor(transport, playing))
+            }
+            return
+        }
 
         when (intent.action) {
             ACTION_PLAY_PAUSE -> {
@@ -94,6 +130,27 @@ open class MediaWidgetProvider : AppWidgetProvider() {
             }
         }
         // Kein manuelles Neuzeichnen: MediaSessionTracker meldet sich, sobald die App reagiert hat.
+    }
+
+    /** Läuft abseits des Hauptthreads; goAsync() hält den Empfänger bis zum Ende am Leben. */
+    private fun runAsync(block: suspend () -> Unit) {
+        val pending = goAsync()
+        scope.launch {
+            try { block() } finally { pending?.finish() }
+        }
+    }
+
+    private fun mediaKeyFor(transport: NotifListener.Transport, playing: Boolean): Int = when (transport) {
+        NotifListener.Transport.PLAY_PAUSE -> if (playing) KeyEvent.KEYCODE_MEDIA_PAUSE else KeyEvent.KEYCODE_MEDIA_PLAY
+        NotifListener.Transport.NEXT -> KeyEvent.KEYCODE_MEDIA_NEXT
+        NotifListener.Transport.PREV -> KeyEvent.KEYCODE_MEDIA_PREVIOUS
+    }
+
+    /** Schickt eine Medientaste (Drücken + Loslassen) direkt an die Session. */
+    private fun sendMediaKey(controller: MediaController, keyCode: Int) {
+        val now = SystemClock.uptimeMillis()
+        controller.dispatchMediaButtonEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0))
+        controller.dispatchMediaButtonEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, keyCode, 0))
     }
 
     /**
@@ -111,7 +168,7 @@ open class MediaWidgetProvider : AppWidgetProvider() {
                     try {
                         ctx.packageManager.getLaunchIntentForPackage(pkg)
                             ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)?.let { ctx.startActivity(it) }
-                    } catch (_: Throwable) {}
+                    } catch (_: Exception) {}
                     requestUpdate(ctx)
                 }
             } finally {
@@ -153,8 +210,8 @@ open class MediaWidgetProvider : AppWidgetProvider() {
     private fun isInstalled(ctx: Context, pkg: String): Boolean =
         ctx.packageManager.getLaunchIntentForPackage(pkg) != null
 
-    private fun renderInto(ctx: Context, manager: AppWidgetManager, id: Int) {
-        val config = runBlocking { SettingsRepo(ctx).resolve(id) }
+    private suspend fun renderInto(ctx: Context, manager: AppWidgetManager, repo: SettingsRepo, id: Int) {
+        val config = repo.resolve(id)
         // Tatsächliche Grösse aus den Optionen lesen; die setzt der Launcher.
         val opts = manager.getAppWidgetOptions(id)
         val w = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 210).toFloat()
@@ -163,11 +220,8 @@ open class MediaWidgetProvider : AppWidgetProvider() {
     }
 
     private fun demoCover(ctx: Context): Bitmap? = try {
-        val d = ctx.getDrawable(R.drawable.preview_cover)!!
-        Bitmap.createBitmap(384, 384, Bitmap.Config.ARGB_8888).also {
-            d.setBounds(0, 0, 384, 384); d.draw(android.graphics.Canvas(it))
-        }
-    } catch (_: Throwable) { null }
+        ctx.getDrawable(R.drawable.preview_cover)?.let { drawableToBitmap(it, 384) }
+    } catch (_: Exception) { null }
 
     /**
      * Setzt das Cover quadratisch und so gross, wie die Stufe Platz lässt.
@@ -249,7 +303,7 @@ open class MediaWidgetProvider : AppWidgetProvider() {
         bindContent(ctx, rv, bucket, config, shown, art)
         config.theme.applyTo(ctx, rv, art)
         bindAppActions(ctx, rv, bucket, config, shown.controller, widgetId, widthDp)
-        bindAppSwitchers(ctx, rv, bucket, shown, widgetId)
+        bindAppSwitchers(ctx, rv, bucket, shown, widgetId, widthDp)
         bindClicks(ctx, rv, config, shown, widgetId)
         return rv
     }
@@ -297,7 +351,7 @@ open class MediaWidgetProvider : AppWidgetProvider() {
                 val durSec = (durMs / 1000L).coerceIn(1L, Int.MAX_VALUE.toLong()).toInt()
                 rv.setProgressBar(R.id.progress, durSec, posSec, false)
                 rv.setViewVisibility(R.id.progress, View.VISIBLE)
-            } catch (_: Throwable) {
+            } catch (_: Exception) {
                 tryVisibility(rv, R.id.progress, View.GONE)
             }
         } else {
@@ -313,8 +367,8 @@ open class MediaWidgetProvider : AppWidgetProvider() {
             ?: transportIntent(ctx, ACTION_PLAY_PAUSE, widgetId)
         rv.setOnClickPendingIntent(R.id.btn_play_pause, playIntent)
         // Zurück/Weiter fehlen in der kleinsten Stufe; fehlende Ids ignoriert RemoteViews.
-        try { rv.setOnClickPendingIntent(R.id.btn_prev, transportIntent(ctx, ACTION_PREV, widgetId)) } catch (_: Throwable) {}
-        try { rv.setOnClickPendingIntent(R.id.btn_next, transportIntent(ctx, ACTION_NEXT, widgetId)) } catch (_: Throwable) {}
+        try { rv.setOnClickPendingIntent(R.id.btn_prev, transportIntent(ctx, ACTION_PREV, widgetId)) } catch (_: Exception) {}
+        try { rv.setOnClickPendingIntent(R.id.btn_next, transportIntent(ctx, ACTION_NEXT, widgetId)) } catch (_: Exception) {}
 
         val pkg = shown.pkg
         if (config.openAppOnCoverTap && pkg != null) {
@@ -327,23 +381,22 @@ open class MediaWidgetProvider : AppWidgetProvider() {
                     )
                     rv.setOnClickPendingIntent(R.id.cover, pi)
                 }
-            } catch (_: Throwable) {}
+            } catch (_: Exception) {}
         }
     }
 
     private fun tryInt(rv: RemoteViews, viewId: Int, method: String, value: Int) {
-        try { rv.setInt(viewId, method, value) } catch (_: Throwable) {}
+        try { rv.setInt(viewId, method, value) } catch (_: Exception) {}
     }
 
     private fun tryVisibility(rv: RemoteViews, viewId: Int, visibility: Int) {
-        try { rv.setViewVisibility(viewId, visibility) } catch (_: Throwable) {}
+        try { rv.setViewVisibility(viewId, visibility) } catch (_: Exception) {}
     }
 
     private fun bindAppActions(
         ctx: Context, rv: RemoteViews, bucket: Bucket,
         config: WidgetConfig, controller: MediaController?, widgetId: Int, widthDp: Float
     ) {
-        val slotIds = listOf(R.id.action_slot_1, R.id.action_slot_2, R.id.action_slot_3, R.id.action_slot_4)
         // Wie viele App-Aktionen Platz haben, hängt von der Breite neben dem Cover ab.
         val maxSlots = when (bucket) {
             Bucket.MEGA -> if (widthDp >= 380f) 4 else 2
@@ -355,7 +408,7 @@ open class MediaWidgetProvider : AppWidgetProvider() {
 
         if (config.appActionsMode == AppActionsMode.OFF || maxSlots == 0 || controller == null) {
             tryVisibility(rv, R.id.actions_row, View.GONE)
-            slotIds.forEach { tryVisibility(rv, it, View.GONE) }
+            for (slotId in ACTION_SLOT_IDS) tryVisibility(rv, slotId, View.GONE)
             return
         }
 
@@ -372,7 +425,7 @@ open class MediaWidgetProvider : AppWidgetProvider() {
                     null  // unbekannte Aktion → Icon der App verwenden (unten)
                 else -> continue
             }
-            val slotId = slotIds[slotIdx]
+            val slotId = ACTION_SLOT_IDS[slotIdx]
             if (iconRes != null) {
                 tryImageRes(rv, slotId, iconRes)
             } else {
@@ -383,7 +436,7 @@ open class MediaWidgetProvider : AppWidgetProvider() {
             rv.setOnClickPendingIntent(slotId, customActionPendingIntent(ctx, action.action.toString(), widgetId))
             slotIdx++
         }
-        for (i in slotIdx until slotIds.size) tryVisibility(rv, slotIds[i], View.GONE)
+        for (i in slotIdx until ACTION_SLOT_IDS.size) tryVisibility(rv, ACTION_SLOT_IDS[i], View.GONE)
         tryVisibility(rv, R.id.actions_row, if (slotIdx > 0) View.VISIBLE else View.GONE)
     }
 
@@ -392,47 +445,54 @@ open class MediaWidgetProvider : AppWidgetProvider() {
      * Tipp wählt die App für dieses Widget.
      */
     private fun bindAppSwitchers(
-        ctx: Context, rv: RemoteViews, bucket: Bucket, shown: Shown, widgetId: Int
+        ctx: Context, rv: RemoteViews, bucket: Bucket, shown: Shown, widgetId: Int, widthDp: Float
     ) {
-        val slotIds = listOf(R.id.app_switcher_1, R.id.app_switcher_2, R.id.app_switcher_3)
+        // 22dp icon + 4dp gap; at least 3 as before, at most 8
+        val maxIcons = ((widthDp - 24f) / 26f).toInt().coerceIn(3, APP_SWITCHER_SLOT_IDS.size)
         val pkgs = (shown.sessions.map { it.packageName } + shown.memory.map { it.pkg }).distinct()
         // Die kleinste Stufe hat keinen Platz dafür
         if (bucket == Bucket.MICRO_BAR || pkgs.isEmpty()) {
             tryVisibility(rv, R.id.app_switcher_row, View.GONE)
-            slotIds.forEach { tryVisibility(rv, it, View.GONE) }
+            for (slotId in APP_SWITCHER_SLOT_IDS) tryVisibility(rv, slotId, View.GONE)
             return
         }
 
-        val visible = pkgs.take(slotIds.size)
-        visible.forEachIndexed { idx, pkg ->
-            val slotId = slotIds[idx]
-            val icon = loadAppIcon(ctx, pkg)
-            if (icon != null) {
-                rv.setImageViewBitmap(slotId, icon)
-                tryVisibility(rv, slotId, View.VISIBLE)
-                rv.setOnClickPendingIntent(slotId, switchAppPendingIntent(ctx, pkg, widgetId))
-                // Gezeigte App voll deckend, die anderen zurückgenommen
-                tryInt(rv, slotId, "setImageAlpha", if (pkg == shown.pkg) 255 else 130)
-            } else {
-                tryVisibility(rv, slotId, View.GONE)
-            }
+        var shownCount = 0
+        for (pkg in pkgs) {
+            if (shownCount >= maxIcons) break
+            val icon = loadAppIcon(ctx, pkg) ?: continue
+            val slotId = APP_SWITCHER_SLOT_IDS[shownCount++]
+            rv.setImageViewBitmap(slotId, icon)
+            tryVisibility(rv, slotId, View.VISIBLE)
+            rv.setOnClickPendingIntent(slotId, switchAppPendingIntent(ctx, pkg, widgetId))
+            // Gezeigte App voll deckend, die anderen zurückgenommen
+            tryInt(rv, slotId, "setImageAlpha", if (pkg == shown.pkg) 255 else 130)
         }
-        for (i in visible.size until slotIds.size) tryVisibility(rv, slotIds[i], View.GONE)
-        tryVisibility(rv, R.id.app_switcher_row, View.VISIBLE)
+        for (i in shownCount until APP_SWITCHER_SLOT_IDS.size) tryVisibility(rv, APP_SWITCHER_SLOT_IDS[i], View.GONE)
+        tryVisibility(rv, R.id.app_switcher_row, if (shownCount > 0) View.VISIBLE else View.GONE)
     }
 
-    private fun loadAppIcon(ctx: Context, pkg: String): Bitmap? = try {
-        val drawable = ctx.packageManager.getApplicationIcon(pkg)
-        val size = (28 * ctx.resources.displayMetrics.density).toInt()
+    private fun drawableToBitmap(drawable: Drawable, size: Int): Bitmap? {
+        if (size <= 0) return null
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val canvas = android.graphics.Canvas(bmp)
         drawable.setBounds(0, 0, size, size)
-        drawable.draw(canvas)
-        bmp
-    } catch (_: Throwable) { null }
+        drawable.draw(Canvas(bmp))
+        return bmp
+    }
+
+    private fun loadAppIcon(ctx: Context, pkg: String): Bitmap? {
+        val size = (28 * ctx.resources.displayMetrics.density).toInt()
+        if (size <= 0) return null
+        val key = "$pkg@$size"
+        appIconCache.get(key)?.let { if (!it.isRecycled) return it }
+        return try {
+            val drawable = ctx.packageManager.getApplicationIcon(pkg)
+            drawableToBitmap(drawable, size)?.also { appIconCache.put(key, it) }
+        } catch (_: Exception) { null }
+    }
 
     private fun switchAppPendingIntent(ctx: Context, pkg: String, widgetId: Int): PendingIntent {
-        val intent = Intent(ctx, MediaWidgetProvider::class.java)
+        val intent = Intent(ctx, WidgetActionReceiver::class.java)
             .setAction(ACTION_SWITCH_APP)
             .putExtra(EXTRA_SWITCH_APP_PACKAGE, pkg)
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
@@ -453,7 +513,7 @@ open class MediaWidgetProvider : AppWidgetProvider() {
                 return PendingIntent.getActivity(ctx, ("open_${widgetId}_$pkg").hashCode(), it, flags)
             }
         }
-        val intent = Intent(ctx, MediaWidgetProvider::class.java)
+        val intent = Intent(ctx, WidgetActionReceiver::class.java)
             .setAction(ACTION_RESUME)
             .putExtra(EXTRA_RESUME_PACKAGE, pkg)
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
@@ -464,15 +524,11 @@ open class MediaWidgetProvider : AppWidgetProvider() {
         val foreign = ctx.packageManager.getResourcesForApplication(pkg)
         val drawable = foreign.getDrawable(iconRes, null) ?: return null
         val size = (24 * ctx.resources.displayMetrics.density).toInt()
-        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val canvas = android.graphics.Canvas(bmp)
-        drawable.setBounds(0, 0, size, size)
-        drawable.draw(canvas)
-        bmp
-    } catch (_: Throwable) { null }
+        drawableToBitmap(drawable, size)
+    } catch (_: Exception) { null }
 
     private fun customActionPendingIntent(ctx: Context, actionName: String, widgetId: Int): PendingIntent {
-        val intent = Intent(ctx, MediaWidgetProvider::class.java)
+        val intent = Intent(ctx, WidgetActionReceiver::class.java)
             .setAction(ACTION_CUSTOM)
             .putExtra(EXTRA_CUSTOM_ACTION_NAME, actionName)
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
@@ -483,7 +539,7 @@ open class MediaWidgetProvider : AppWidgetProvider() {
     }
 
     private fun transportIntent(ctx: Context, action: String, widgetId: Int): PendingIntent {
-        val intent = Intent(ctx, MediaWidgetProvider::class.java)
+        val intent = Intent(ctx, WidgetActionReceiver::class.java)
             .setAction(action)
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
         return PendingIntent.getBroadcast(
@@ -494,11 +550,11 @@ open class MediaWidgetProvider : AppWidgetProvider() {
 
     /** Toleranter Setter: ignoriert Views, die es in dieser Layout-Stufe nicht gibt. */
     private fun tryText(rv: RemoteViews, viewId: Int, text: CharSequence) {
-        try { rv.setTextViewText(viewId, text) } catch (_: Throwable) {}
+        try { rv.setTextViewText(viewId, text) } catch (_: Exception) {}
     }
 
     private fun tryImageRes(rv: RemoteViews, viewId: Int, resId: Int) {
-        try { rv.setImageViewResource(viewId, resId) } catch (_: Throwable) {}
+        try { rv.setImageViewResource(viewId, resId) } catch (_: Exception) {}
     }
 
     companion object {
@@ -516,6 +572,21 @@ open class MediaWidgetProvider : AppWidgetProvider() {
         const val ACTION_RESUME = "com.meo.mediawidget.ACTION_RESUME"
         const val EXTRA_RESUME_PACKAGE = "resume_package"
         private val TRANSPORT_ACTIONS = setOf(ACTION_PLAY_PAUSE, ACTION_NEXT, ACTION_PREV, ACTION_CUSTOM)
+        private val ACTION_SLOT_IDS = intArrayOf(
+            R.id.action_slot_1, R.id.action_slot_2, R.id.action_slot_3, R.id.action_slot_4
+        )
+        private val APP_SWITCHER_SLOT_IDS = intArrayOf(
+            R.id.app_switcher_1, R.id.app_switcher_2, R.id.app_switcher_3, R.id.app_switcher_4,
+            R.id.app_switcher_5, R.id.app_switcher_6, R.id.app_switcher_7, R.id.app_switcher_8
+        )
+        private val appIconCache = LruCache<String, Bitmap>(24)
+        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+        /**
+         * Apps, deren Session transportControls ignoriert: Play/Pause/Weiter/Zurück laufen
+         * über die Knöpfe ihrer Medien-Benachrichtigung (Sonos S2 und S1).
+         */
+        private val NOTIFICATION_TRANSPORT_PACKAGES = setOf("com.sonos.acr2", "com.sonos.acr")
 
         /**
          * Zeichnet alle Widgets neu. Direkt im Prozess statt per Broadcast:
@@ -538,6 +609,13 @@ open class MediaWidgetProvider : AppWidgetProvider() {
 class MediaWidgetCardProvider : MediaWidgetProvider()
 
 class MediaWidgetLargeProvider : MediaWidgetProvider()
+
+/**
+ * Empfängt die Knopf-Tipps aller Widgets (Play, Weiter, Zurück, Aktionen,
+ * App-Wechsel, Wiederstart). Nicht exportiert: nur die PendingIntents dieser
+ * App erreichen ihn, andere Apps können darüber nichts steuern oder starten.
+ */
+class WidgetActionReceiver : MediaWidgetProvider()
 
 private fun MediaMetadata.titleOrNull(): String? =
     (getString(MediaMetadata.METADATA_KEY_TITLE) ?: getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE))
