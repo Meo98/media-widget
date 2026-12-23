@@ -10,8 +10,8 @@ AuthorName: Meo98
 SourceCode: https://github.com/Meo98/media-widget
 IssueTracker: https://github.com/Meo98/media-widget/issues
 Changelog: https://github.com/Meo98/media-widget/releases
-Liberapay: Meo98
 Donate: https://paypal.me/meo98
+Liberapay: Meo98
 
 AutoName: Media Widget
 
@@ -20,9 +20,9 @@ Repo: https://github.com/Meo98/media-widget.git
 Binaries: https://github.com/Meo98/media-widget/releases/download/v%v/media-widget-v%v.apk
 
 Builds:
-  - versionName: 0.5.3
-    versionCode: 9
-    commit: 40e8e3abf70d617ecd9f57b5e74c8eb8abca959b
+  - versionName: 0.5.4
+    versionCode: 10
+    commit: 333b996454e7b76150a9bc9d7fa15662e7a7d74c
     subdir: app
     gradle:
       - yes
@@ -31,5 +31,5 @@ AllowedAPKSigningKeys: 4a8b3a88ca2b7f3a259dfacc5d8d2f943f90eb6735ba1858a2446a1fd
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
-CurrentVersion: 0.5.3
-CurrentVersionCode: 9
+CurrentVersion: 0.5.4
+CurrentVersionCode: 10
