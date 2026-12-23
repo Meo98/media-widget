@@ -19,6 +19,9 @@ object IssueReport {
 
     const val NEW_ISSUE_URL = "https://github.com/Meo98/media-widget/issues/new"
 
+    /** Freiwillige Spende; die App selbst nimmt kein Geld an. */
+    const val DONATE_URL = "https://liberapay.com/__LIBERAPAY__/donate"
+
     /** Ein platziertes Widget: Provider-Klasse, Grösse laut Launcher (dp) und gewählte Stufe. */
     data class WidgetInfo(val provider: String, val minW: Int, val minH: Int, val maxW: Int, val maxH: Int, val bucket: String)
 

@@ -109,4 +109,6 @@
     <string name="report_problem_help">Apre una segnalazione su GitHub con telefono, launcher e dimensioni del widget già compilati</string>
     <string name="report_problem_privacy">L\'app non invia nulla. Vedi tutta la segnalazione nel browser e decidi lì. Contiene i nomi delle tue app multimediali, ma nessun titolo o artista.</string>
     <string name="permission_inactive">Accesso alle notifiche: non concesso</string>
+    <string name="donate">Fai una donazione</string>
+    <string name="donate_help">Media Widget è gratuito. Se ti piace, puoi ringraziare su Liberapay.</string>
 </resources>

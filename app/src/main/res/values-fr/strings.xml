@@ -109,4 +109,6 @@
     <string name="report_problem_help">Ouvre un rapport de bug sur GitHub avec votre téléphone, votre lanceur et les tailles du widget déjà remplis</string>
     <string name="report_problem_privacy">L\'app n\'envoie rien. Vous voyez tout le rapport dans le navigateur et décidez là-bas. Il contient les noms de vos apps multimédias, mais aucun titre ni artiste.</string>
     <string name="permission_inactive">Accès aux notifications : non autorisé</string>
+    <string name="donate">Faire un don</string>
+    <string name="donate_help">Media Widget est gratuit. Si vous l\'aimez, vous pouvez dire merci sur Liberapay.</string>
 </resources>

@@ -92,6 +92,13 @@ and the app has no internet permission, so nothing can leave your phone.
 - **The progress bar** updates when the track or play state changes, not every
   second. Widgets are not allowed to redraw continuously.
 
+## Support
+
+Media Widget is free and stays free, without ads or tracking. If you like it and
+want to say thanks, you can donate on Liberapay:
+
+[<img src="https://liberapay.com/assets/widgets/donate.svg" alt="Donate using Liberapay" height="30">](https://liberapay.com/__LIBERAPAY__/donate)
+
 ## Contributing
 
 Bug reports, ideas and pull requests are welcome, see

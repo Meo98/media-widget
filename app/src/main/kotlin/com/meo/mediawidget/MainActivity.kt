@@ -264,6 +264,13 @@ class MainActivity : Activity() {
             }
         })
         list.addView(ui.footnote(getString(R.string.report_problem_privacy)))
+        list.addView(ui.card {
+            row(getString(R.string.donate), getString(R.string.donate_help), chevron = true) {
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(IssueReport.DONATE_URL)))
+                } catch (_: ActivityNotFoundException) {}
+            }
+        })
     }
 
     /** Auswahl-Dialog des Systems; die Wahl gilt sofort beim Antippen. */
