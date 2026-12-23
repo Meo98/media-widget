@@ -3,9 +3,12 @@ package com.meo.mediawidget
 import android.app.Activity
 import android.app.AlertDialog
 import android.appwidget.AppWidgetManager
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.Settings
 import android.widget.LinearLayout
 import com.meo.mediawidget.ui.Ui
@@ -56,19 +59,53 @@ class MainActivity : Activity() {
 
     private fun render() {
         scope.launch {
-            val config = withContext(Dispatchers.IO) { repo.readGlobalConfig() }
-            val overridden = withContext(Dispatchers.IO) {
-                WidgetIds.all(this@MainActivity).associateWith { repo.readWidgetOverrides(it) != WidgetOverrides() }
+            val (config, overridden, custom, apps) = withContext(Dispatchers.IO) {
+                val cfg = repo.readGlobalConfig()
+                val ov = WidgetIds.all(this@MainActivity).associateWith { repo.readWidgetOverrides(it) != WidgetOverrides() }
+                val cust = repo.readCustomThemes()
+                val appRows = loadApps(cfg)
+                RenderData(cfg, ov, cust, appRows)
             }
-            val custom = withContext(Dispatchers.IO) { repo.readCustomThemes() }
             list.removeAllViews()
             list.addView(ui.title(getString(R.string.app_name)))
             addAccess()
             addDefaults(config, Themes.builtIn + custom)
             addCustomStyles(custom)
-            addApps(config)
+            addApps(config, apps)
             addWidgets(overridden)
+            addHelp()
         }
+    }
+
+    private data class RenderData(
+        val config: WidgetConfig,
+        val overridden: Map<Int, Boolean>,
+        val custom: List<Theme>,
+        val apps: List<AppRow>
+    )
+
+    private data class AppRow(
+        val pkg: String,
+        val label: String,
+        val lastTitle: String?,
+        val icon: android.graphics.drawable.Drawable
+    )
+
+    private fun loadApps(config: WidgetConfig): List<AppRow> {
+        val memory = MediaMemory.all(this).associateBy { it.pkg }
+        val pm = packageManager
+        return (MediaMemory.seenPackages(this) + memory.keys + config.appVisibility.keys)
+            .filter { it != packageName }
+            .mapNotNull { pkg -> try { pkg to pm.getApplicationInfo(pkg, 0) } catch (_: Exception) { null } }
+            .map { (pkg, info) ->
+                AppRow(
+                    pkg = pkg,
+                    label = pm.getApplicationLabel(info).toString(),
+                    lastTitle = memory[pkg]?.title?.takeIf { it.isNotBlank() },
+                    icon = pm.getApplicationIcon(info)
+                )
+            }
+            .sortedBy { it.label.lowercase() }
     }
 
     private fun addAccess() {
@@ -80,9 +117,29 @@ class MainActivity : Activity() {
                 subtitle = getString(if (on) R.string.access_granted else R.string.access_missing),
                 end = ui.dot(if (on) Color.rgb(52, 199, 89) else Color.rgb(255, 69, 58)),
                 chevron = true
-            ) { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+            ) { startActivity(MediaState.listenerSettingsIntent(this@MainActivity)) }
+            // Akku-Optimierung: OnePlus, Xiaomi & Co. beenden sonst den Listener im Hintergrund,
+            // und das Widget bleibt stehen, bis man die App öffnet.
+            val pm = getSystemService(PowerManager::class.java)
+            val exempt = pm?.isIgnoringBatteryOptimizations(packageName) == true
+            row(
+                title = getString(R.string.battery_row),
+                subtitle = getString(if (exempt) R.string.battery_exempt else R.string.battery_optimised),
+                end = ui.dot(if (exempt) Color.rgb(52, 199, 89) else Color.rgb(255, 159, 10)),
+                chevron = !exempt
+            ) { if (!exempt) requestBatteryExemption() }
         })
-        if (!on) list.addView(ui.footnote(getString(R.string.permission_explain)))
+        list.addView(ui.footnote(getString(if (on) R.string.battery_explain else R.string.permission_explain)))
+    }
+
+    /** Fragt das System nach der Ausnahme; geht das nicht, die Liste der Akku-Einstellungen. */
+    private fun requestBatteryExemption() {
+        val direct = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))
+        try {
+            startActivity(direct)
+        } catch (_: ActivityNotFoundException) {
+            try { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } catch (_: ActivityNotFoundException) {}
+        }
     }
 
     private fun addDefaults(config: WidgetConfig, themes: List<Theme>) {
@@ -149,29 +206,21 @@ class MainActivity : Activity() {
     }
 
     /** Alle Apps, die je eine Media-Session hatten, mit Schalter "im Widget zeigen". */
-    private fun addApps(config: WidgetConfig) {
-        val memory = MediaMemory.all(this).associateBy { it.pkg }
-        val pm = packageManager
-        val apps = (MediaMemory.seenPackages(this) + memory.keys + config.appVisibility.keys)
-            .filter { it != packageName }
-            .mapNotNull { pkg -> try { pkg to pm.getApplicationInfo(pkg, 0) } catch (_: Exception) { null } }
-            .map { (pkg, info) -> Triple(pkg, info, pm.getApplicationLabel(info).toString()) }
-            .sortedBy { it.third.lowercase() }
-
+    private fun addApps(config: WidgetConfig, apps: List<AppRow>) {
         list.addView(ui.section(getString(R.string.apps_title)))
         if (apps.isEmpty()) {
             list.addView(ui.footnote(getString(R.string.apps_empty)))
             return
         }
         list.addView(ui.card {
-            for ((pkg, info, label) in apps) {
-                val visible = SessionFilter.isVisible(pkg, config.appVisibility)
+            for (app in apps) {
+                val visible = SessionFilter.isVisible(app.pkg, config.appVisibility)
                 row(
-                    title = label,
-                    subtitle = memory[pkg]?.title?.takeIf { it.isNotBlank() },
-                    iconDrawable = pm.getApplicationIcon(info),
+                    title = app.label,
+                    subtitle = app.lastTitle,
+                    iconDrawable = app.icon,
                     end = ui.switch(visible)
-                ) { save { repo.writeAppVisible(pkg, !visible) } }
+                ) { save { repo.writeAppVisible(app.pkg, !visible) } }
             }
         })
         list.addView(ui.footnote(getString(R.string.apps_subtitle)))
@@ -199,6 +248,22 @@ class MainActivity : Activity() {
                 }
             }
         })
+    }
+
+    /** Fehler melden: öffnet das vorausgefüllte GitHub-Formular im Browser. */
+    private fun addHelp() {
+        list.addView(ui.section(getString(R.string.help_title)))
+        list.addView(ui.card {
+            row(getString(R.string.report_problem), getString(R.string.report_problem_help), chevron = true) {
+                scope.launch {
+                    val url = withContext(Dispatchers.IO) { IssueReport.url(IssueReport.collect(this@MainActivity)) }
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                    } catch (_: ActivityNotFoundException) {}
+                }
+            }
+        })
+        list.addView(ui.footnote(getString(R.string.report_problem_privacy)))
     }
 
     /** Auswahl-Dialog des Systems; die Wahl gilt sofort beim Antippen. */

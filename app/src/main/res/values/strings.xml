@@ -5,7 +5,8 @@
 
     <string name="idle_title">Nothing playing</string>
     <string name="idle_artist">Start playback in any media app</string>
-    <string name="need_permission">Open the app and tap “Grant access”</string>
+    <string name="need_permission_title">Access needed</string>
+    <string name="need_permission">Tap here to allow notification access</string>
     <string name="unknown_title">Unknown title</string>
     <string name="unknown_artist">Unknown artist</string>
 
@@ -13,11 +14,14 @@
     <string name="play_pause_desc">Play / pause</string>
     <string name="next_desc">Next track</string>
     <string name="prev_desc">Previous track</string>
+    <string name="seek_back_desc">Back 10 seconds</string>
+    <string name="seek_forward_desc">Forward 30 seconds</string>
 
     <string name="permission_explain">To read and control what any app is playing (Tidal, Spotify, YouTube Music …), the widget needs notification access. Android only exposes media sessions to apps with that permission; your notifications are never read. Tap the button and enable “Media Widget Listener”.</string>
     <string name="open_settings">Grant access</string>
 
     <string name="action_slot_desc">App action</string>
+    <string name="more_actions_desc">More actions</string>
     <string name="app_switcher_desc">Switch to this app</string>
     <string name="app_tagline">Media controls for your home screen</string>
     <string name="global_defaults_subtitle">Used by new widgets and by widgets that follow the defaults</string>
@@ -37,6 +41,10 @@
     <string name="access_row">Notification access</string>
     <string name="access_granted">Granted</string>
     <string name="access_missing">Not granted. Tap to open the settings.</string>
+    <string name="battery_row">Battery optimisation</string>
+    <string name="battery_exempt">Off for this app</string>
+    <string name="battery_optimised">On. Tap to turn it off for this app.</string>
+    <string name="battery_explain">Some phones (OnePlus, Xiaomi, Samsung) stop background apps to save battery. The widget then freezes until you open the app. Turning battery optimisation off for Media Widget prevents that and costs next to no battery.</string>
     <string name="actions_mode_auto">Automatic</string>
     <string name="actions_mode_polished">Known actions only</string>
     <string name="actions_mode_off">Off</string>
@@ -109,5 +117,9 @@
     <string name="reconfigure">Configure</string>
     <string name="reset">Reset</string>
     <string name="permission_active">Notification access: granted</string>
+    <string name="help_title">Help</string>
+    <string name="report_problem">Report a problem</string>
+    <string name="report_problem_help">Opens a bug report on GitHub with your phone, launcher and widget sizes filled in</string>
+    <string name="report_problem_privacy">Nothing is sent by the app. You see the whole report in the browser and decide there. It contains the names of your media apps, but no titles or artists.</string>
     <string name="permission_inactive">Notification access: not granted</string>
 </resources>

@@ -31,7 +31,7 @@ No account, no ads, no internet permission. *[Deutsch](README.de.md)*
   appear as extra buttons.
 - **Feels like a system app.** The settings follow your phone's own look. The APK is
   under 7 MB and uses no third-party UI libraries.
-- **English and German.**
+- **English, German, French, Spanish and Italian.**
 
 ## Styles
 
@@ -56,12 +56,13 @@ style in twelve sizes at once.
 
 **[Download the latest APK](https://github.com/Meo98/media-widget/releases/latest)** and open it on your phone.
 
-To get updates automatically, add the repository to
-[Obtainium](https://github.com/ImranR98/Obtainium):
+To get updates automatically, install
+[Obtainium](https://github.com/ImranR98/Obtainium) and tap this button on your phone.
+Obtainium then updates Media Widget in place, your widgets and settings stay.
 
-```
-https://github.com/Meo98/media-widget
-```
+[<img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="54">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/Meo98/media-widget)
+
+Or add `https://github.com/Meo98/media-widget` in Obtainium by hand.
 
 ## Setup
 
@@ -100,6 +101,9 @@ Bug reports, ideas and pull requests are welcome, see
 - **A translation.** Copy `app/src/main/res/values/strings.xml` to `values-<lang>/`.
 - **A call app that still shows up.** Add its package name to
   [`SessionFilter.kt`](app/src/main/kotlin/com/meo/mediawidget/SessionFilter.kt).
+
+Thanks to [BitGeeker](https://github.com/BitGeeker) for Sonos support, the
+larger app switcher and the off-main-thread rendering in 0.5.0.
 
 ## Build
 

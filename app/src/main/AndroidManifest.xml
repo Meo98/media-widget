@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Bitte um Ausnahme von der Akku-Optimierung, damit Hersteller-Akkusparer
+         den Listener nicht beenden. Der User bestätigt im Systemdialog. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
+
     <!-- Seit Android 11 sieht eine App fremde Apps nur, wenn sie es anmeldet.
          Wir brauchen Icon, Name und Start-Intent der Media-Apps sowie deren
          Media-Dienst und Medientasten-Empfänger für den Wiederstart. -->
@@ -8,6 +12,11 @@
         <intent>
             <action android:name="android.intent.action.MAIN"/>
             <category android:name="android.intent.category.LAUNCHER"/>
+        </intent>
+        <!-- Launcher für «Problem melden» (Launcher-Eigenheiten sind die häufigste Ursache) -->
+        <intent>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.HOME"/>
         </intent>
         <intent>
             <action android:name="android.media.browse.MediaBrowserService"/>
@@ -68,17 +77,14 @@
             </intent-filter>
         </service>
 
-        <!-- Widget-Provider: reagiert auf System-Lebenszyklus (Enabled,
-             Update, Deleted) und auf unsere internen Klick-Actions. -->
+        <!-- Widget-Provider: reagiert nur auf den System-Lebenszyklus (Enabled,
+             Update, Deleted). Knopf-Tipps gehen an WidgetActionReceiver. -->
         <receiver
             android:name=".MediaWidgetProvider"
             android:label="@string/widget_bar_label"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
-                <action android:name="com.meo.mediawidget.ACTION_PLAY_PAUSE"/>
-                <action android:name="com.meo.mediawidget.ACTION_NEXT"/>
-                <action android:name="com.meo.mediawidget.ACTION_PREV"/>
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
@@ -108,6 +114,12 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/media_widget_large_info"/>
         </receiver>
+
+        <!-- Knopf-Tipps der Widgets. Nicht exportiert: nur die eigenen
+             PendingIntents erreichen ihn, keine fremde App. -->
+        <receiver
+            android:name=".WidgetActionReceiver"
+            android:exported="false"/>
 
     </application>
 </manifest>

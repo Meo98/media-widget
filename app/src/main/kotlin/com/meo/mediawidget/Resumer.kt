@@ -8,6 +8,7 @@ import android.media.session.MediaController
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import android.view.KeyEvent
 
@@ -40,17 +41,18 @@ object Resumer {
     private val handler = Handler(Looper.getMainLooper())
     /** Hält die Bindung noch kurz, damit die App Zeit hat, ihren Dienst in den Vordergrund zu heben. */
     private var browser: MediaBrowser? = null
+    private var releaseRunnable: Runnable? = null
 
     fun resume(ctx: Context, pkg: String, onDone: (Outcome) -> Unit) {
         val app = ctx.applicationContext
-        val start = System.currentTimeMillis()
+        val start = SystemClock.elapsedRealtime()
         var finished = false
         var buttonSent = false
 
         fun finish(outcome: Outcome) {
             if (finished) return
             finished = true
-            Log.i(TAG, "resume $pkg → $outcome nach ${System.currentTimeMillis() - start} ms")
+            Log.i(TAG, "resume $pkg → $outcome nach ${SystemClock.elapsedRealtime() - start} ms")
             onDone(outcome)
         }
 
@@ -65,7 +67,7 @@ object Resumer {
         val poll = object : Runnable {
             override fun run() {
                 if (finished) return
-                val elapsed = System.currentTimeMillis() - start
+                val elapsed = SystemClock.elapsedRealtime() - start
                 when {
                     MediaState.isPlaying(app, pkg) -> finish(Outcome.PLAYING)
                     elapsed >= GIVE_UP_AT_MS -> finish(Outcome.OPEN_APP)
@@ -111,7 +113,9 @@ object Resumer {
             )
             b.connect()
             browser = b
-            handler.postDelayed({ if (browser === b) releaseBrowser() }, KEEP_BOUND_MS)
+            val release = Runnable { if (browser === b) releaseBrowser() }
+            releaseRunnable = release
+            handler.postDelayed(release, KEEP_BOUND_MS)
             true
         } catch (t: Throwable) {
             Log.i(TAG, "resume $pkg: Browser nicht nutzbar: $t")
@@ -120,6 +124,8 @@ object Resumer {
     }
 
     private fun releaseBrowser() {
+        releaseRunnable?.let { handler.removeCallbacks(it) }
+        releaseRunnable = null
         try { browser?.disconnect() } catch (_: Throwable) {}
         browser = null
     }
@@ -130,10 +136,11 @@ object Resumer {
                 .queryBroadcastReceivers(Intent(Intent.ACTION_MEDIA_BUTTON).setPackage(pkg), 0)
                 .firstOrNull()?.activityInfo ?: return
             val component = ComponentName(receiver.packageName, receiver.name)
+            val now = SystemClock.uptimeMillis()
             for (action in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
                 app.sendBroadcast(
                     Intent(Intent.ACTION_MEDIA_BUTTON).setComponent(component)
-                        .putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(action, KeyEvent.KEYCODE_MEDIA_PLAY))
+                        .putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(now, now, action, KeyEvent.KEYCODE_MEDIA_PLAY, 0))
                 )
             }
         } catch (t: Throwable) {

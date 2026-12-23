@@ -67,20 +67,22 @@ data class Theme(
             if (radiusDp == SYSTEM_RADIUS) {
                 rv.setViewOutlinePreferredRadiusDimen(id, android.R.dimen.system_app_widget_background_radius)
             } else {
-                rv.setViewOutlinePreferredRadius(id, radiusDp.toFloat(), TypedValue.COMPLEX_UNIT_DIP)
+                rv.setViewOutlinePreferredRadius(id, radiusDp.coerceAtLeast(0).toFloat(), TypedValue.COMPLEX_UNIT_DIP)
             }
         }
         rv.setInt(R.id.cover, "setBackgroundColor", c.cover)
-        rv.setViewOutlinePreferredRadius(R.id.cover, coverRadiusDp.toFloat(), TypedValue.COMPLEX_UNIT_DIP)
+        rv.setViewOutlinePreferredRadius(R.id.cover, coverRadiusDp.coerceAtLeast(0).toFloat(), TypedValue.COMPLEX_UNIT_DIP)
 
         rv.setTextColor(R.id.title, c.text)
         rv.setTextColor(R.id.artist, c.subtext)
         rv.setInt(R.id.btn_play_pause, "setColorFilter", c.play)
         rv.setInt(R.id.btn_prev, "setColorFilter", c.buttons)
         rv.setInt(R.id.btn_next, "setColorFilter", c.buttons)
+        rv.setInt(R.id.btn_seek_back, "setColorFilter", c.buttons)
+        rv.setInt(R.id.btn_seek_forward, "setColorFilter", c.buttons)
 
         if (blurBackdrop && art != null) {
-            rv.setImageViewBitmap(R.id.backdrop, BlurHelper.blurForGlass(art, ctx))
+            rv.setImageViewBitmap(R.id.backdrop, BlurHelper.blurForGlass(art))
             rv.setViewVisibility(R.id.backdrop, View.VISIBLE)
         } else {
             rv.setViewVisibility(R.id.backdrop, View.GONE)
@@ -170,7 +172,7 @@ object Themes {
 
     /** Unbekannte Kennung (z. B. gelöschter eigener Stil) fällt auf die Standardvorlage zurück. */
     fun find(id: String?, custom: List<Theme>): Theme =
-        (builtIn + custom).firstOrNull { it.id == id } ?: builtIn.first()
+        builtIn.firstOrNull { it.id == id } ?: custom.firstOrNull { it.id == id } ?: builtIn.first()
 
     fun parseCustom(json: String?): List<Theme> {
         if (json.isNullOrBlank()) return emptyList()
