@@ -10,7 +10,7 @@ Media Widget shows and controls whatever is playing on your phone, in any media 
 * Built-in styles for Pixel, OnePlus/OPPO, Samsung, Xiaomi and Nothing phones, plus Glass and AMOLED
 * Style editor with live preview: colours, opacity, corner radius, blurred backdrop
 * Extra buttons for the actions an app offers (like, shuffle, skip 30 s …)
-* English and German
+* English, German, French, Spanish and Italian
 
 <b>Permissions</b>
 

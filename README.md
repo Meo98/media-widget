@@ -31,7 +31,7 @@ No account, no ads, no internet permission. *[Deutsch](README.de.md)*
   appear as extra buttons.
 - **Feels like a system app.** The settings follow your phone's own look. The APK is
   under 7 MB and uses no third-party UI libraries.
-- **English and German.**
+- **English, German, French, Spanish and Italian.**
 
 ## Styles
 
