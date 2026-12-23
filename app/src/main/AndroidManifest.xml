@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Bitte um Ausnahme von der Akku-Optimierung, damit Hersteller-Akkusparer
+         den Listener nicht beenden. Der User bestätigt im Systemdialog. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
+
     <!-- Seit Android 11 sieht eine App fremde Apps nur, wenn sie es anmeldet.
          Wir brauchen Icon, Name und Start-Intent der Media-Apps sowie deren
          Media-Dienst und Medientasten-Empfänger für den Wiederstart. -->

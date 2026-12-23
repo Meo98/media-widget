@@ -3,9 +3,12 @@ package com.meo.mediawidget
 import android.app.Activity
 import android.app.AlertDialog
 import android.appwidget.AppWidgetManager
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.Settings
 import android.widget.LinearLayout
 import com.meo.mediawidget.ui.Ui
@@ -113,9 +116,29 @@ class MainActivity : Activity() {
                 subtitle = getString(if (on) R.string.access_granted else R.string.access_missing),
                 end = ui.dot(if (on) Color.rgb(52, 199, 89) else Color.rgb(255, 69, 58)),
                 chevron = true
-            ) { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+            ) { startActivity(MediaState.listenerSettingsIntent(this@MainActivity)) }
+            // Akku-Optimierung: OnePlus, Xiaomi & Co. beenden sonst den Listener im Hintergrund,
+            // und das Widget bleibt stehen, bis man die App öffnet.
+            val pm = getSystemService(PowerManager::class.java)
+            val exempt = pm?.isIgnoringBatteryOptimizations(packageName) == true
+            row(
+                title = getString(R.string.battery_row),
+                subtitle = getString(if (exempt) R.string.battery_exempt else R.string.battery_optimised),
+                end = ui.dot(if (exempt) Color.rgb(52, 199, 89) else Color.rgb(255, 159, 10)),
+                chevron = !exempt
+            ) { if (!exempt) requestBatteryExemption() }
         })
-        if (!on) list.addView(ui.footnote(getString(R.string.permission_explain)))
+        list.addView(ui.footnote(getString(if (on) R.string.battery_explain else R.string.permission_explain)))
+    }
+
+    /** Fragt das System nach der Ausnahme; geht das nicht, die Liste der Akku-Einstellungen. */
+    private fun requestBatteryExemption() {
+        val direct = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))
+        try {
+            startActivity(direct)
+        } catch (_: ActivityNotFoundException) {
+            try { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } catch (_: ActivityNotFoundException) {}
+        }
     }
 
     private fun addDefaults(config: WidgetConfig, themes: List<Theme>) {

@@ -316,11 +316,9 @@ open class MediaWidgetProvider : AppWidgetProvider() {
         val remembered = shown.remembered
 
         if (controller == null && remembered == null) {
-            tryText(rv, R.id.title, ctx.getString(R.string.idle_title))
-            tryText(rv, R.id.artist, ctx.getString(
-                if (MediaState.listenerEnabled(ctx)) R.string.idle_artist
-                else R.string.need_permission
-            ))
+            val access = MediaState.listenerEnabled(ctx)
+            tryText(rv, R.id.title, ctx.getString(if (access) R.string.idle_title else R.string.need_permission_title))
+            tryText(rv, R.id.artist, ctx.getString(if (access) R.string.idle_artist else R.string.need_permission))
             tryImageRes(rv, R.id.cover, R.drawable.ic_music)
             tryImageRes(rv, R.id.btn_play_pause, R.drawable.ic_play)
             tryVisibility(rv, R.id.progress, View.GONE)
@@ -362,6 +360,17 @@ open class MediaWidgetProvider : AppWidgetProvider() {
     private fun bindClicks(
         ctx: Context, rv: RemoteViews, config: WidgetConfig, shown: Shown, widgetId: Int
     ) {
+        // Ohne Zugriff kann das Widget nichts steuern: jeder Tipp führt zur Einstellung.
+        if (!MediaState.listenerEnabled(ctx)) {
+            val pi = PendingIntent.getActivity(
+                ctx, "grant_access".hashCode(), MediaState.listenerSettingsIntent(ctx),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            for (id in intArrayOf(R.id.container, R.id.cover, R.id.btn_play_pause)) {
+                try { rv.setOnClickPendingIntent(id, pi) } catch (_: Exception) {}
+            }
+            return
+        }
         // Beendete App: Play startet sie wieder (siehe resumePendingIntent).
         val playIntent = shown.remembered?.let { resumePendingIntent(ctx, it.pkg, widgetId) }
             ?: transportIntent(ctx, ACTION_PLAY_PAUSE, widgetId)

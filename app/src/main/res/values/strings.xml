@@ -5,7 +5,8 @@
 
     <string name="idle_title">Nothing playing</string>
     <string name="idle_artist">Start playback in any media app</string>
-    <string name="need_permission">Open the app and tap “Grant access”</string>
+    <string name="need_permission_title">Access needed</string>
+    <string name="need_permission">Tap here to allow notification access</string>
     <string name="unknown_title">Unknown title</string>
     <string name="unknown_artist">Unknown artist</string>
 
@@ -37,6 +38,10 @@
     <string name="access_row">Notification access</string>
     <string name="access_granted">Granted</string>
     <string name="access_missing">Not granted. Tap to open the settings.</string>
+    <string name="battery_row">Battery optimisation</string>
+    <string name="battery_exempt">Off for this app</string>
+    <string name="battery_optimised">On. Tap to turn it off for this app.</string>
+    <string name="battery_explain">Some phones (OnePlus, Xiaomi, Samsung) stop background apps to save battery. The widget then freezes until you open the app. Turning battery optimisation off for Media Widget prevents that and costs next to no battery.</string>
     <string name="actions_mode_auto">Automatic</string>
     <string name="actions_mode_polished">Known actions only</string>
     <string name="actions_mode_off">Off</string>

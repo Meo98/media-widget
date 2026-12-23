@@ -5,7 +5,8 @@
 
     <string name="idle_title">Keine Wiedergabe</string>
     <string name="idle_artist">Starte die Wiedergabe in einer Media-App</string>
-    <string name="need_permission">Tippe in der App auf „Berechtigung erteilen"</string>
+    <string name="need_permission_title">Zugriff nötig</string>
+    <string name="need_permission">Hier tippen und Zugriff auf Benachrichtigungen erlauben</string>
     <string name="unknown_title">Unbekannter Titel</string>
     <string name="unknown_artist">Unbekannter Interpret</string>
 
@@ -38,6 +39,10 @@
     <string name="access_row">Benachrichtigungszugriff</string>
     <string name="access_granted">Erteilt</string>
     <string name="access_missing">Nicht erteilt. Tippen öffnet die Einstellungen.</string>
+    <string name="battery_row">Akku-Optimierung</string>
+    <string name="battery_exempt">Für diese App aus</string>
+    <string name="battery_optimised">An. Tippen, um sie für diese App auszuschalten.</string>
+    <string name="battery_explain">Manche Telefone (OnePlus, Xiaomi, Samsung) beenden Hintergrund-Apps, um Akku zu sparen. Das Widget bleibt dann stehen, bis du die App öffnest. Ist die Akku-Optimierung für Media Widget aus, passiert das nicht, und es kostet kaum Akku.</string>
     <string name="actions_mode_auto">Automatisch</string>
     <string name="actions_mode_polished">Nur bekannte Aktionen</string>
     <string name="actions_mode_off">Aus</string>

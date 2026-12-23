@@ -3,6 +3,7 @@ package com.meo.mediawidget
 import android.app.Notification
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -29,6 +30,8 @@ class NotifListener : NotificationListenerService() {
         super.onListenerConnected()
         instance = this
         MediaSessionTracker.start(this)
+        // Zugriff (wieder) da: Widgets zeigen sofort die Wiedergabe statt des Hinweises.
+        MediaWidgetProvider.requestUpdate(this)
         if (!receiverRegistered) {
             registerReceiver(configReceiver, IntentFilter(Intent.ACTION_CONFIGURATION_CHANGED))
             receiverRegistered = true
@@ -38,6 +41,12 @@ class NotifListener : NotificationListenerService() {
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
         cleanup()
+        // Manche Hersteller (OxygenOS, MIUI) trennen den Listener im Hintergrund.
+        // Ist der Zugriff noch erteilt, bittet requestRebind Android, ihn wieder zu verbinden.
+        try {
+            requestRebind(ComponentName(this, NotifListener::class.java))
+        } catch (_: RuntimeException) {}
+        MediaWidgetProvider.requestUpdate(this)
     }
 
     override fun onDestroy() {
