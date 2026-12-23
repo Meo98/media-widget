@@ -1,0 +1,2 @@
+* New app icon, with a themed version for Material You
+* APK without the encrypted dependency block (needed for F-Droid and IzzyOnDroid)

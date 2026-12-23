@@ -1,3 +1,5 @@
+<img src="docs/img/icon.svg" alt="" width="96" align="right">
+
 # Media Widget
 
 [![Latest release](https://img.shields.io/github/v/release/Meo98/media-widget)](https://github.com/Meo98/media-widget/releases/latest)

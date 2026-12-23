@@ -9,9 +9,11 @@ Media Widget shows and controls whatever is playing on your phone, in any media 
 * Five layouts in one widget, from a 1×3 bar to a 4×5 card
 * Built-in styles for Pixel, OnePlus/OPPO, Samsung, Xiaomi and Nothing phones, plus Glass and AMOLED
 * Style editor with live preview: colours, opacity, corner radius, blurred backdrop
-* Extra buttons for the actions an app offers (like, shuffle, skip 30 s …)
+* Extra buttons for the actions an app offers (like, shuffle, repeat …), "…" pages through the rest
+* Back 10 s / forward 30 s for podcasts and audiobooks
+* Works with Sonos
 * English, German, French, Spanish and Italian
 
 <b>Permissions</b>
 
-The widget needs notification access, because Android only exposes media sessions to apps that hold it. It reads no notifications. The app has no internet permission.
+The widget needs notification access, because Android only exposes media sessions to apps that hold it. It reads no notifications. The app has no internet permission. It may ask to be exempt from battery optimisation, so phone makers' battery savers do not freeze the widget.

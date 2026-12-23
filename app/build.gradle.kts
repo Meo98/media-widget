@@ -29,12 +29,19 @@ android {
         applicationId = "com.meo.mediawidget"
         minSdk = 31
         targetSdk = 35
-        versionCode = 7
-        versionName = "0.5.1"
+        versionCode = 8
+        versionName = "0.5.2"
     }
 
     buildFeatures {
         viewBinding = false
+    }
+
+    // Kein verschlüsselter Google-Block mit Abhängigkeitsdaten in der APK:
+    // F-Droid und IzzyOnDroid lehnen ihn ab, weil ihn nur Google lesen kann.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
 
     signingConfigs {

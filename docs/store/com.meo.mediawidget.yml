@@ -1,0 +1,29 @@
+# Metadaten für F-Droid (fdroiddata). Kommt als metadata/com.meo.mediawidget.yml
+# in einen Merge Request auf https://gitlab.com/fdroid/fdroiddata.
+# F-Droid baut die App selbst aus dem Tag und signiert mit eigenem Schlüssel.
+Categories:
+  - Multimedia
+  - Theming
+License: MIT
+AuthorName: Meo98
+SourceCode: https://github.com/Meo98/media-widget
+IssueTracker: https://github.com/Meo98/media-widget/issues
+Changelog: https://github.com/Meo98/media-widget/releases
+
+AutoName: Media Widget
+
+RepoType: git
+Repo: https://github.com/Meo98/media-widget.git
+
+Builds:
+  - versionName: 0.5.2
+    versionCode: 8
+    commit: v0.5.2
+    subdir: app
+    gradle:
+      - yes
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 0.5.2
+CurrentVersionCode: 8
