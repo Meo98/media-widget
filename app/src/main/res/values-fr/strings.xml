@@ -78,7 +78,7 @@
     <string name="widget_card_desc">Deux rangées : pochette à gauche, titre et commandes à côté.</string>
     <string name="widget_large_desc">Grande pochette avec titre et commandes en dessous.</string>
     <string name="size_gallery">Aperçu de toutes les tailles</string>
-    <string name="size_gallery_help">Le widget avec le style par défaut et la piste en cours, dans toutes les tailles</string>
+    <string name="size_gallery_help">Le widget avec le style par défaut et un contenu d\'exemple, dans toutes les tailles</string>
     <string name="apps_title">Apps</string>
     <string name="apps_subtitle">Choisissez quelles apps peuvent apparaître sur le widget. Les apps d\'appel comme Teams sont désactivées par défaut.</string>
     <string name="apps_empty">Aucune app vue pour l\'instant. Lancez une lecture et elle apparaîtra ici.</string>

@@ -32,10 +32,11 @@ class SizeGalleryActivity : Activity() {
         val list = ui.page(this)
         list.addView(ui.title(getString(R.string.size_gallery)))
 
-        // Für Bildschirmfotos (per adb): --ez demo true zeigt Beispielinhalt,
+        // Zeigt Beispielinhalt, nie den echten Titel: die Seite landet auf Bildschirmfotos.
+        // Per adb: --ez live true zeigt doch die laufende Wiedergabe (zum Prüfen),
         // --es theme <Kennung> einen bestimmten Stil, --ez styles true alle Stile in einer Grösse,
         // --ei w <dp> --ei h <dp> eine einzelne Grösse.
-        val demo = intent?.getBooleanExtra("demo", false) ?: false
+        val demo = !(intent?.getBooleanExtra("live", false) ?: false)
         val themeId = intent?.getStringExtra("theme")
         val allStyles = intent?.getBooleanExtra("styles", false) ?: false
 
@@ -44,6 +45,11 @@ class SizeGalleryActivity : Activity() {
             val global = withContext(Dispatchers.IO) { repo.readGlobalConfig() }
             val themes = Themes.builtIn + withContext(Dispatchers.IO) { repo.readCustomThemes() }
             val provider = MediaWidgetProvider()
+            // Als Beispiel-Cover die Icons installierter Media-Apps, reihum je Grösse.
+            val apps = withContext(Dispatchers.IO) {
+                MediaWidgetProvider.mediaApps(this@SizeGalleryActivity, global.appVisibility)
+            }
+            var shown = 0
 
             fun show(label: String, config: WidgetConfig, w: Int, h: Int) {
                 list.addView(ui.section(label))
@@ -51,7 +57,8 @@ class SizeGalleryActivity : Activity() {
                 try {
                     val rv = provider.render(
                         this@SizeGalleryActivity, config, w.toFloat(), h.toFloat(),
-                        AppWidgetManager.INVALID_APPWIDGET_ID, demo
+                        AppWidgetManager.INVALID_APPWIDGET_ID, demo,
+                        demoApp = apps.takeIf { it.isNotEmpty() }?.let { it[shown++ % it.size] }
                     )
                     widget.addView(rv.apply(applicationContext, widget))
                 } catch (t: Throwable) {

@@ -1,0 +1,1 @@
+* "Preview all sizes" shows sample content with media app icons instead of what is playing right now

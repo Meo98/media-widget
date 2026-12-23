@@ -78,7 +78,7 @@
     <string name="widget_card_desc">Due righe: copertina a sinistra, titolo e controlli accanto.</string>
     <string name="widget_large_desc">Copertina grande con titolo e controlli sotto.</string>
     <string name="size_gallery">Anteprima di tutte le dimensioni</string>
-    <string name="size_gallery_help">Il widget con lo stile predefinito e il brano attuale in ogni dimensione</string>
+    <string name="size_gallery_help">Il widget con lo stile predefinito e contenuti di esempio in ogni dimensione</string>
     <string name="apps_title">App</string>
     <string name="apps_subtitle">Scegli quali app possono comparire sul widget. Le app per chiamate come Teams sono disattivate per impostazione predefinita.</string>
     <string name="apps_empty">Ancora nessuna app vista. Riproduci qualcosa e comparirà qui.</string>

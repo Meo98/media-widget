@@ -78,7 +78,7 @@
     <string name="widget_card_desc">Dos filas: portada a la izquierda, título y controles al lado.</string>
     <string name="widget_large_desc">Portada grande con título y controles debajo.</string>
     <string name="size_gallery">Ver todos los tamaños</string>
-    <string name="size_gallery_help">El widget con el estilo predeterminado y la pista actual en todos los tamaños</string>
+    <string name="size_gallery_help">El widget con el estilo predeterminado y contenido de ejemplo en todos los tamaños</string>
     <string name="apps_title">Apps</string>
     <string name="apps_subtitle">Elige qué apps pueden aparecer en el widget. Las apps de llamadas como Teams están desactivadas por defecto.</string>
     <string name="apps_empty">Todavía no se ha visto ninguna app. Reproduce algo y aparecerá aquí.</string>

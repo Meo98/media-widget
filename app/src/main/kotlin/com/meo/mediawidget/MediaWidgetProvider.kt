@@ -229,7 +229,10 @@ open class MediaWidgetProvider : AppWidgetProvider() {
         manager.updateAppWidget(id, render(ctx, config, w, h, id))
     }
 
-    private fun demoCover(ctx: Context): Bitmap? = try {
+    /** Demo-Cover: das Icon einer installierten Media-App, sonst der Farbverlauf. */
+    private var demoApp: String? = null
+
+    private fun demoCover(ctx: Context): Bitmap? = demoApp?.let { appIconCover(ctx, it) } ?: try {
         ctx.getDrawable(R.drawable.preview_cover)?.let { drawableToBitmap(it, 384) }
     } catch (_: Exception) { null }
 
@@ -273,8 +276,10 @@ open class MediaWidgetProvider : AppWidgetProvider() {
      * App ruft das auf, damit sie exakt zeigt, was der Launcher bekäme.
      */
     fun render(
-        ctx: Context, config: WidgetConfig, w: Float, h: Float, id: Int, demo: Boolean = false
+        ctx: Context, config: WidgetConfig, w: Float, h: Float, id: Int, demo: Boolean = false,
+        demoApp: String? = null
     ): RemoteViews {
+        this.demoApp = demoApp
         // demo: Beispielinhalt statt der echten Wiedergabe, für Vorschau und Bildschirmfotos.
         val shown = if (demo) Shown(
             controller = null,
@@ -391,6 +396,21 @@ open class MediaWidgetProvider : AppWidgetProvider() {
         )
         val duration = controller.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
         controller.transportControls.seekTo(Seek.target(current, deltaMs, duration))
+    }
+
+    /** App-Icon als Beispiel-Cover der Galerie: mittig, mit Rand, damit die Cover-Fläche es einrahmt. */
+    private fun appIconCover(ctx: Context, pkg: String): Bitmap? {
+        val key = "cover:$pkg"
+        appIconCache.get(key)?.let { if (!it.isRecycled) return it }
+        return try {
+            val drawable = ctx.packageManager.getApplicationIcon(pkg)
+            val size = 256
+            val inset = (size * 0.2f).toInt()
+            val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            drawable.setBounds(inset, inset, size - inset, size - inset)
+            drawable.draw(Canvas(bmp))
+            bmp.also { appIconCache.put(key, it) }
+        } catch (_: Exception) { null }
     }
 
     private fun bindClicks(
@@ -665,6 +685,12 @@ open class MediaWidgetProvider : AppWidgetProvider() {
             R.id.app_switcher_5, R.id.app_switcher_6, R.id.app_switcher_7, R.id.app_switcher_8
         )
         private val appIconCache = LruCache<String, Bitmap>(24)
+        /** Bekannte Musik- und Video-Apps; erscheinen nur, wenn sie installiert sind. */
+        private val KNOWN_MEDIA_APPS = setOf(
+            "com.spotify.music", "com.aspiro.tidal", "com.google.android.apps.youtube.music",
+            "com.google.android.youtube",
+            "deezer.android.app", "com.apple.android.music", "com.amazon.mp3", "com.soundcloud.android",
+        )
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
         /**
@@ -677,6 +703,18 @@ open class MediaWidgetProvider : AppWidgetProvider() {
          * Zeichnet alle Widgets neu. Direkt im Prozess statt per Broadcast:
          * schneller, und ein wartender Broadcast kann das Neuzeichnen nicht aufhalten.
          */
+        /**
+         * Installierte Media-Apps, deren Icons das Widget zeigen darf. Zuerst bekannte
+         * Musik- und Video-Apps; nur wenn keine davon installiert ist, andere gesehene
+         * (dort sind auch News-Apps mit Vorlese-Funktion dabei).
+         */
+        fun mediaApps(ctx: Context, visibility: Map<String, Boolean>): List<String> {
+            fun usable(pkg: String) = pkg != ctx.packageName && SessionFilter.isVisible(pkg, visibility) &&
+                ctx.packageManager.getLaunchIntentForPackage(pkg) != null
+            val known = KNOWN_MEDIA_APPS.filter(::usable).sorted()
+            return known.ifEmpty { MediaMemory.seenPackages(ctx).filter(::usable).sorted() }
+        }
+
         fun requestUpdate(ctx: Context) {
             val app = ctx.applicationContext
             val manager = AppWidgetManager.getInstance(app)
