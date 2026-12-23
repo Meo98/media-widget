@@ -157,6 +157,15 @@
         android:gravity="center_vertical"
         android:orientation="horizontal">
         <ImageButton
+        android:id="@+id/btn_seek_back"
+        android:layout_width="0dp"
+        android:layout_weight="1"
+        android:layout_height="38dp"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:src="@drawable/ic_seek_back"
+        android:visibility="gone"
+        android:contentDescription="@string/seek_back_desc"/>
+<ImageButton
         android:id="@+id/btn_prev"
         android:layout_width="0dp"
         android:layout_weight="1"
@@ -180,6 +189,15 @@
         android:background="?android:attr/selectableItemBackgroundBorderless"
         android:src="@drawable/ic_next"
         android:contentDescription="@string/next_desc"/>
+<ImageButton
+        android:id="@+id/btn_seek_forward"
+        android:layout_width="0dp"
+        android:layout_weight="1"
+        android:layout_height="38dp"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:src="@drawable/ic_seek_forward"
+        android:visibility="gone"
+        android:contentDescription="@string/seek_forward_desc"/>
     </LinearLayout><ProgressBar
         android:id="@+id/progress"
         style="?android:attr/progressBarStyleHorizontal"

@@ -78,6 +78,8 @@ data class Theme(
         rv.setInt(R.id.btn_play_pause, "setColorFilter", c.play)
         rv.setInt(R.id.btn_prev, "setColorFilter", c.buttons)
         rv.setInt(R.id.btn_next, "setColorFilter", c.buttons)
+        rv.setInt(R.id.btn_seek_back, "setColorFilter", c.buttons)
+        rv.setInt(R.id.btn_seek_forward, "setColorFilter", c.buttons)
 
         if (blurBackdrop && art != null) {
             rv.setImageViewBitmap(R.id.backdrop, BlurHelper.blurForGlass(art))

@@ -124,6 +124,8 @@ open class MediaWidgetProvider : AppWidgetProvider() {
             }
             ACTION_NEXT -> controller.transportControls.skipToNext()
             ACTION_PREV -> controller.transportControls.skipToPrevious()
+            ACTION_SEEK_BACK -> seekBy(controller, -Seek.BACK_MS)
+            ACTION_SEEK_FORWARD -> seekBy(controller, Seek.FORWARD_MS)
             ACTION_CUSTOM -> {
                 val name = intent.getStringExtra(EXTRA_CUSTOM_ACTION_NAME) ?: return
                 controller.transportControls.sendCustomAction(name, null)
@@ -304,6 +306,7 @@ open class MediaWidgetProvider : AppWidgetProvider() {
         config.theme.applyTo(ctx, rv, art)
         bindAppActions(ctx, rv, bucket, config, shown.controller, widgetId, widthDp)
         bindAppSwitchers(ctx, rv, bucket, shown, widgetId, widthDp)
+        bindSeek(ctx, rv, bucket, shown.controller, widgetId)
         bindClicks(ctx, rv, config, shown, widgetId)
         return rv
     }
@@ -355,6 +358,31 @@ open class MediaWidgetProvider : AppWidgetProvider() {
         } else {
             tryVisibility(rv, R.id.progress, View.GONE)
         }
+    }
+
+    /** Spul-Knöpfe nur bei langen Titeln (siehe [Seek]); Bar-Stufen haben keinen Platz. */
+    private fun bindSeek(ctx: Context, rv: RemoteViews, bucket: Bucket, controller: MediaController?, widgetId: Int) {
+        val duration = controller?.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
+        val actions = controller?.playbackState?.actions ?: 0L
+        val show = bucket != Bucket.MICRO_BAR && bucket != Bucket.BAR && Seek.offered(duration, actions)
+        val vis = if (show) View.VISIBLE else View.GONE
+        tryVisibility(rv, R.id.btn_seek_back, vis)
+        tryVisibility(rv, R.id.btn_seek_forward, vis)
+        if (show) {
+            rv.setOnClickPendingIntent(R.id.btn_seek_back, transportIntent(ctx, ACTION_SEEK_BACK, widgetId))
+            rv.setOnClickPendingIntent(R.id.btn_seek_forward, transportIntent(ctx, ACTION_SEEK_FORWARD, widgetId))
+        }
+    }
+
+    private fun seekBy(controller: MediaController, deltaMs: Long) {
+        val st = controller.playbackState ?: return
+        val now = SystemClock.elapsedRealtime()
+        val current = Seek.currentPosition(
+            st.position, st.lastPositionUpdateTime, st.playbackSpeed,
+            st.state == PlaybackState.STATE_PLAYING, now
+        )
+        val duration = controller.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
+        controller.transportControls.seekTo(Seek.target(current, deltaMs, duration))
     }
 
     private fun bindClicks(
@@ -575,12 +603,16 @@ open class MediaWidgetProvider : AppWidgetProvider() {
         const val ACTION_NEXT = "com.meo.mediawidget.ACTION_NEXT"
         const val ACTION_PREV = "com.meo.mediawidget.ACTION_PREV"
         const val ACTION_CUSTOM = "com.meo.mediawidget.ACTION_CUSTOM"
+        const val ACTION_SEEK_BACK = "com.meo.mediawidget.ACTION_SEEK_BACK"
+        const val ACTION_SEEK_FORWARD = "com.meo.mediawidget.ACTION_SEEK_FORWARD"
         const val EXTRA_CUSTOM_ACTION_NAME = "custom_action_name"
         const val ACTION_SWITCH_APP = "com.meo.mediawidget.ACTION_SWITCH_APP"
         const val EXTRA_SWITCH_APP_PACKAGE = "switch_app_package"
         const val ACTION_RESUME = "com.meo.mediawidget.ACTION_RESUME"
         const val EXTRA_RESUME_PACKAGE = "resume_package"
-        private val TRANSPORT_ACTIONS = setOf(ACTION_PLAY_PAUSE, ACTION_NEXT, ACTION_PREV, ACTION_CUSTOM)
+        private val TRANSPORT_ACTIONS = setOf(
+            ACTION_PLAY_PAUSE, ACTION_NEXT, ACTION_PREV, ACTION_CUSTOM, ACTION_SEEK_BACK, ACTION_SEEK_FORWARD
+        )
         private val ACTION_SLOT_IDS = intArrayOf(
             R.id.action_slot_1, R.id.action_slot_2, R.id.action_slot_3, R.id.action_slot_4
         )

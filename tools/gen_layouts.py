@@ -18,15 +18,21 @@ def btn(id_, src, size, desc, margin=0, gone=False, preview=False, tint=None, we
         {'android:visibility="gone"' if gone else ''}
         android:contentDescription="@string/{desc}"/>'''
 
-def transport(sizes, gap, p, weighted=False):
-    """weighted: die drei Knöpfe teilen sich die Breite und werden nie abgeschnitten."""
+def transport(sizes, gap, p, weighted=False, seek=False):
+    """weighted: die Knöpfe teilen sich die Breite und werden nie abgeschnitten.
+    seek: dazu −10 s / +30 s aussen, versteckt; der Code zeigt sie bei langen Titeln."""
     t = '@color/material_button_tint' if p else None
     s, b = sizes
     g = 0 if weighted else gap
-    return '\n'.join([
+    middle = [
         btn('btn_prev', 'ic_prev', s, 'prev_desc', preview=p, tint=t, weighted=weighted),
         btn('btn_play_pause', 'ic_play', b, 'play_pause_desc', g, preview=p, tint=t, weighted=weighted),
-        btn('btn_next', 'ic_next', s, 'next_desc', g, preview=p, tint=t, weighted=weighted)])
+        btn('btn_next', 'ic_next', s, 'next_desc', g, preview=p, tint=t, weighted=weighted)]
+    if not seek:
+        return '\n'.join(middle)
+    return '\n'.join(
+        [btn('btn_seek_back', 'ic_seek_back', s, 'seek_back_desc', gone=True, weighted=weighted)] + middle +
+        [btn('btn_seek_forward', 'ic_seek_forward', s, 'seek_forward_desc', g, gone=True, weighted=weighted)])
 
 def actions(n, size, gap, first_margin=0):
     return '\n'.join(btn(f'action_slot_{i}', 'ic_heart', size, 'action_slot_desc',
@@ -180,7 +186,7 @@ def card(p, tsp, asp, sizes, n_actions, asize, pad):
         # Unter dem Text: App-Icons links, App-Aktionen rechts
         right += row(switcher(22, inline=True, margin=0) + HSPACER +
                      row(actions(n_actions, asize, 4), id_='actions_row', gone=True), top=6, full=True)
-    right += SPACER + row(transport(sizes, 6, p, weighted=True), full=True)
+    right += SPACER + row(transport(sizes, 6, p, weighted=True, seek=not p), full=True)
     if not p:
         right += PROGRESS
     return root('horizontal', pad, cover('96dp', '96dp', p, VCENTER) + column(right, pad))
@@ -190,7 +196,7 @@ def tall(p=False):
     body = cover('140dp', '140dp', p, HCENTER) + \
         '<FrameLayout android:layout_width="match_parent" android:layout_height="8dp"/>' + \
         text('title', 15, True, p, center=True) + text('artist', 13, False, p, center=True) + \
-        row(transport((40, 44), 8, p, weighted=True), top=6, full=True)
+        row(transport((40, 44), 8, p, weighted=True, seek=not p), top=6, full=True)
     if not p:
         body += row(actions(4, 34, 4), top=4, center=True, id_='actions_row', gone=True) + PROGRESS
     return root('vertical', 12, body, overlay='' if p else switcher(22), gravity='android:gravity="center_vertical"')

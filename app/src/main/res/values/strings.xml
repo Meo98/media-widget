@@ -14,6 +14,8 @@
     <string name="play_pause_desc">Play / pause</string>
     <string name="next_desc">Next track</string>
     <string name="prev_desc">Previous track</string>
+    <string name="seek_back_desc">Back 10 seconds</string>
+    <string name="seek_forward_desc">Forward 30 seconds</string>
 
     <string name="permission_explain">To read and control what any app is playing (Tidal, Spotify, YouTube Music …), the widget needs notification access. Android only exposes media sessions to apps with that permission; your notifications are never read. Tap the button and enable “Media Widget Listener”.</string>
     <string name="open_settings">Grant access</string>
