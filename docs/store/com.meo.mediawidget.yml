@@ -19,9 +19,9 @@ Repo: https://github.com/Meo98/media-widget.git
 Binaries: https://github.com/Meo98/media-widget/releases/download/v%v/media-widget-v%v.apk
 
 Builds:
-  - versionName: 0.5.2
-    versionCode: 8
-    commit: eb518ae4dbe9941f1b61ed0f21fe3da7bea9ee35
+  - versionName: 0.5.3
+    versionCode: 9
+    commit: 40e8e3abf70d617ecd9f57b5e74c8eb8abca959b
     subdir: app
     gradle:
       - yes
@@ -30,5 +30,5 @@ AllowedAPKSigningKeys: 4a8b3a88ca2b7f3a259dfacc5d8d2f943f90eb6735ba1858a2446a1fd
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
-CurrentVersion: 0.5.2
-CurrentVersionCode: 8
+CurrentVersion: 0.5.3
+CurrentVersionCode: 9
