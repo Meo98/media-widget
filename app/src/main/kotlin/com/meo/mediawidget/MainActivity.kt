@@ -264,13 +264,22 @@ class MainActivity : Activity() {
             }
         })
         list.addView(ui.footnote(getString(R.string.report_problem_privacy)))
+        list.addView(ui.section(getString(R.string.donate)))
         list.addView(ui.card {
-            row(getString(R.string.donate), getString(R.string.donate_help), chevron = true) {
-                try {
-                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(IssueReport.DONATE_URL)))
-                } catch (_: ActivityNotFoundException) {}
+            row(getString(R.string.donate_once), getString(R.string.donate_once_help), chevron = true) {
+                openUrl(IssueReport.DONATE_ONCE_URL)
+            }
+            row(getString(R.string.donate_monthly), getString(R.string.donate_monthly_help), chevron = true) {
+                openUrl(IssueReport.DONATE_URL)
             }
         })
+        list.addView(ui.footnote(getString(R.string.donate_help)))
+    }
+
+    private fun openUrl(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (_: ActivityNotFoundException) {}
     }
 
     /** Auswahl-Dialog des Systems; die Wahl gilt sofort beim Antippen. */

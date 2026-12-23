@@ -22,6 +22,9 @@ object IssueReport {
     /** Freiwillige Spende; die App selbst nimmt kein Geld an. */
     const val DONATE_URL = "https://liberapay.com/Meo98/donate"
 
+    /** Einmalige Spende; Liberapay kann das nur umständlich. */
+    const val DONATE_ONCE_URL = "https://paypal.me/meo98"
+
     /** Ein platziertes Widget: Provider-Klasse, Grösse laut Launcher (dp) und gewählte Stufe. */
     data class WidgetInfo(val provider: String, val minW: Int, val minH: Int, val maxW: Int, val maxH: Int, val bucket: String)
 

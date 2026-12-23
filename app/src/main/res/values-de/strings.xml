@@ -124,5 +124,9 @@
     <string name="seek_forward_desc">30 Sekunden vor</string>
     <string name="more_actions_desc">Weitere Aktionen</string>
     <string name="donate">Spenden</string>
-    <string name="donate_help">Media Widget ist kostenlos. Gefällt es dir, kannst du auf Liberapay Danke sagen.</string>
+    <string name="donate_help">Media Widget ist kostenlos und bleibt es. Gefällt es dir, kannst du hier Danke sagen.</string>
+    <string name="donate_once">Einmalig</string>
+    <string name="donate_once_help">Beliebiger Betrag über PayPal</string>
+    <string name="donate_monthly">Regelmässig</string>
+    <string name="donate_monthly_help">Wöchentlich, monatlich oder jährlich über Liberapay</string>
 </resources>

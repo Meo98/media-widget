@@ -110,5 +110,9 @@
     <string name="report_problem_privacy">L\'app n\'envoie rien. Vous voyez tout le rapport dans le navigateur et décidez là-bas. Il contient les noms de vos apps multimédias, mais aucun titre ni artiste.</string>
     <string name="permission_inactive">Accès aux notifications : non autorisé</string>
     <string name="donate">Faire un don</string>
-    <string name="donate_help">Media Widget est gratuit. Si vous l\'aimez, vous pouvez dire merci sur Liberapay.</string>
+    <string name="donate_help">Media Widget est gratuit et le restera. Si vous l\'aimez, vous pouvez dire merci ici.</string>
+    <string name="donate_once">Une fois</string>
+    <string name="donate_once_help">Montant libre via PayPal</string>
+    <string name="donate_monthly">Régulièrement</string>
+    <string name="donate_monthly_help">Chaque semaine, mois ou année via Liberapay</string>
 </resources>

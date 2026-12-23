@@ -123,5 +123,9 @@
     <string name="report_problem_privacy">Nothing is sent by the app. You see the whole report in the browser and decide there. It contains the names of your media apps, but no titles or artists.</string>
     <string name="permission_inactive">Notification access: not granted</string>
     <string name="donate">Donate</string>
-    <string name="donate_help">Media Widget is free. If you like it, you can say thanks on Liberapay.</string>
+    <string name="donate_help">Media Widget is free and stays free. If you like it, you can say thanks here.</string>
+    <string name="donate_once">Once</string>
+    <string name="donate_once_help">Any amount via PayPal</string>
+    <string name="donate_monthly">Regularly</string>
+    <string name="donate_monthly_help">Weekly, monthly or yearly via Liberapay</string>
 </resources>

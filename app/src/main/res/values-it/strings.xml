@@ -110,5 +110,9 @@
     <string name="report_problem_privacy">L\'app non invia nulla. Vedi tutta la segnalazione nel browser e decidi lì. Contiene i nomi delle tue app multimediali, ma nessun titolo o artista.</string>
     <string name="permission_inactive">Accesso alle notifiche: non concesso</string>
     <string name="donate">Fai una donazione</string>
-    <string name="donate_help">Media Widget è gratuito. Se ti piace, puoi ringraziare su Liberapay.</string>
+    <string name="donate_help">Media Widget è gratuito e lo resterà. Se ti piace, puoi ringraziare qui.</string>
+    <string name="donate_once">Una volta</string>
+    <string name="donate_once_help">Importo libero con PayPal</string>
+    <string name="donate_monthly">Regolarmente</string>
+    <string name="donate_monthly_help">Settimanale, mensile o annuale con Liberapay</string>
 </resources>
