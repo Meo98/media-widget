@@ -56,12 +56,13 @@ style in twelve sizes at once.
 
 **[Download the latest APK](https://github.com/Meo98/media-widget/releases/latest)** and open it on your phone.
 
-To get updates automatically, add the repository to
-[Obtainium](https://github.com/ImranR98/Obtainium):
+To get updates automatically, install
+[Obtainium](https://github.com/ImranR98/Obtainium) and tap this button on your phone.
+Obtainium then updates Media Widget in place, your widgets and settings stay.
 
-```
-https://github.com/Meo98/media-widget
-```
+[<img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="54">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/Meo98/media-widget)
+
+Or add `https://github.com/Meo98/media-widget` in Obtainium by hand.
 
 ## Setup
 
