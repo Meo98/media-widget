@@ -81,6 +81,14 @@ open class MediaWidgetProvider : AppWidgetProvider() {
             }
             return
         }
+        if (intent.action == ACTION_MORE_ACTIONS) {
+            val pkg = intent.getStringExtra(EXTRA_MORE_PACKAGE) ?: return
+            if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+                actionPages[widgetId] = pkg to intent.getIntExtra(EXTRA_MORE_NEXT, 0)
+                runAsync { requestUpdate(ctx) }
+            }
+            return
+        }
         if (intent.action == ACTION_RESUME) {
             val pkg = intent.getStringExtra(EXTRA_RESUME_PACKAGE) ?: return
             resumeClosedApp(ctx, pkg)
@@ -449,32 +457,62 @@ open class MediaWidgetProvider : AppWidgetProvider() {
             return
         }
 
-        val raw = controller.playbackState?.customActions.orEmpty()
-        var slotIdx = 0
         val pkg = controller.packageName
-
-        for (action in raw) {
-            if (slotIdx >= maxSlots) break
-            val polish = CuratedActions.polish(action.action.toString())
-            val iconRes: Int? = when {
-                polish != null -> polish.icon
+        // Erst alle zeigbaren Aktionen sammeln, dann eine Seite davon auf die Plätze legen.
+        val usable = controller.playbackState?.customActions.orEmpty().mapNotNull { action ->
+            val name = action.action.toString()
+            val polish = CuratedActions.polish(name)
+            when {
+                polish != null -> ShownAction(name, polish.icon, null)
                 config.appActionsMode == AppActionsMode.AUTO && config.appActionsAllowRaw ->
-                    null  // unbekannte Aktion → Icon der App verwenden (unten)
-                else -> continue
+                    // unbekannte Aktion → Icon der App verwenden
+                    loadForeignIcon(ctx, pkg, action.icon)?.let { ShownAction(name, null, it) }
+                else -> null
             }
-            val slotId = ACTION_SLOT_IDS[slotIdx]
-            if (iconRes != null) {
-                tryImageRes(rv, slotId, iconRes)
+        }
+        val offset = actionPages[widgetId]?.takeIf { it.first == pkg }?.second ?: 0
+        val page = ActionPager.page(usable.size, maxSlots, offset)
+        val tint = config.theme.colors(ctx).buttons
+
+        var slotIdx = 0
+        for (i in page.indices) {
+            val a = usable[i]
+            val slotId = ACTION_SLOT_IDS[slotIdx++]
+            if (a.iconRes != null) {
+                tryImageRes(rv, slotId, a.iconRes)
+                tryInt(rv, slotId, "setColorFilter", tint)
             } else {
-                val bmp = loadForeignIcon(ctx, pkg, action.icon) ?: continue
-                rv.setImageViewBitmap(slotId, bmp)
+                rv.setImageViewBitmap(slotId, a.bitmap)
             }
             tryVisibility(rv, slotId, View.VISIBLE)
-            rv.setOnClickPendingIntent(slotId, customActionPendingIntent(ctx, action.action.toString(), widgetId))
-            slotIdx++
+            rv.setOnClickPendingIntent(slotId, customActionPendingIntent(ctx, a.name, widgetId))
+        }
+        if (page.more) {
+            val slotId = ACTION_SLOT_IDS[slotIdx++]
+            tryImageRes(rv, slotId, R.drawable.ic_more)
+            tryInt(rv, slotId, "setColorFilter", tint)
+            try { rv.setContentDescription(slotId, ctx.getString(R.string.more_actions_desc)) } catch (_: Exception) {}
+            tryVisibility(rv, slotId, View.VISIBLE)
+            rv.setOnClickPendingIntent(slotId, moreActionsPendingIntent(ctx, pkg, usable.size, maxSlots, offset, widgetId))
         }
         for (i in slotIdx until ACTION_SLOT_IDS.size) tryVisibility(rv, ACTION_SLOT_IDS[i], View.GONE)
         tryVisibility(rv, R.id.actions_row, if (slotIdx > 0) View.VISIBLE else View.GONE)
+    }
+
+    private class ShownAction(val name: String, val iconRes: Int?, val bitmap: Bitmap?)
+
+    private fun moreActionsPendingIntent(
+        ctx: Context, pkg: String, total: Int, slots: Int, offset: Int, widgetId: Int
+    ): PendingIntent {
+        val intent = Intent(ctx, WidgetActionReceiver::class.java)
+            .setAction(ACTION_MORE_ACTIONS)
+            .putExtra(EXTRA_MORE_PACKAGE, pkg)
+            .putExtra(EXTRA_MORE_NEXT, ActionPager.next(total, slots, offset))
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
+        return PendingIntent.getBroadcast(
+            ctx, ("more_$widgetId").hashCode(), intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
     }
 
     /**
@@ -609,6 +647,12 @@ open class MediaWidgetProvider : AppWidgetProvider() {
         const val ACTION_SWITCH_APP = "com.meo.mediawidget.ACTION_SWITCH_APP"
         const val EXTRA_SWITCH_APP_PACKAGE = "switch_app_package"
         const val ACTION_RESUME = "com.meo.mediawidget.ACTION_RESUME"
+        const val ACTION_MORE_ACTIONS = "com.meo.mediawidget.ACTION_MORE_ACTIONS"
+        const val EXTRA_MORE_PACKAGE = "more_package"
+        const val EXTRA_MORE_NEXT = "more_next"
+
+        /** Seite der App-Aktionen pro Widget, mit der App, für die sie gilt. Nur im Speicher. */
+        private val actionPages = java.util.concurrent.ConcurrentHashMap<Int, Pair<String, Int>>()
         const val EXTRA_RESUME_PACKAGE = "resume_package"
         private val TRANSPORT_ACTIONS = setOf(
             ACTION_PLAY_PAUSE, ACTION_NEXT, ACTION_PREV, ACTION_CUSTOM, ACTION_SEEK_BACK, ACTION_SEEK_FORWARD

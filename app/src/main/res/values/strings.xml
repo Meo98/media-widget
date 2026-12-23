@@ -21,6 +21,7 @@
     <string name="open_settings">Grant access</string>
 
     <string name="action_slot_desc">App action</string>
+    <string name="more_actions_desc">More actions</string>
     <string name="app_switcher_desc">Switch to this app</string>
     <string name="app_tagline">Media controls for your home screen</string>
     <string name="global_defaults_subtitle">Used by new widgets and by widgets that follow the defaults</string>

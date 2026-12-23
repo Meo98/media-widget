@@ -122,4 +122,5 @@
     <string name="report_problem_privacy">Die App sendet nichts. Du siehst den ganzen Bericht im Browser und entscheidest dort. Er enthält die Namen deiner Media-Apps, aber keine Titel oder Interpreten.</string>
     <string name="seek_back_desc">10 Sekunden zurück</string>
     <string name="seek_forward_desc">30 Sekunden vor</string>
+    <string name="more_actions_desc">Weitere Aktionen</string>
 </resources>
