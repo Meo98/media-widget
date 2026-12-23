@@ -1,0 +1,2 @@
+* Donate: a link to Liberapay in the app (Help) and on GitHub. The app stays free, without ads or paid features.
+* Privacy policy added

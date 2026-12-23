@@ -97,7 +97,7 @@ and the app has no internet permission, so nothing can leave your phone.
 Media Widget is free and stays free, without ads or tracking. If you like it and
 want to say thanks, you can donate on Liberapay:
 
-[<img src="https://liberapay.com/assets/widgets/donate.svg" alt="Donate using Liberapay" height="30">](https://liberapay.com/__LIBERAPAY__/donate)
+[<img src="https://liberapay.com/assets/widgets/donate.svg" alt="Donate using Liberapay" height="30">](https://liberapay.com/Meo98/donate)
 
 ## Contributing
 
