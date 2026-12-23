@@ -1,0 +1,5 @@
+* Sonos works: play, pause, next and previous now reach the Sonos app
+* Up to 8 app icons in the switcher, as many as the widget width allows
+* Widget buttons can no longer be triggered by other apps
+* Smoother: widget updates and the blurred backdrop no longer run on the main thread
+* Thanks to @BitGeeker for these changes

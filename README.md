@@ -101,6 +101,9 @@ Bug reports, ideas and pull requests are welcome, see
 - **A call app that still shows up.** Add its package name to
   [`SessionFilter.kt`](app/src/main/kotlin/com/meo/mediawidget/SessionFilter.kt).
 
+Thanks to [BitGeeker](https://github.com/BitGeeker) for Sonos support, the
+larger app switcher and the off-main-thread rendering in 0.5.0.
+
 ## Build
 
 ```bash
